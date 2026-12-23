@@ -1,0 +1,15 @@
+{
+  "games": {
+    "pokemon": 6,
+    "onepiece": 18,
+    "riftbound": 22,
+    "dragonball": 13,
+    "lorcana": null,
+    "magic": null,
+    "yugioh": null,
+    "cyberpunk": null
+  },
+  "catalog": true,
+  "pictures": true,
+  "language": "it"
+}
