@@ -1,0 +1,55 @@
+name: Update prices
+
+on:
+  schedule:
+    # Every night at 03:17 UTC, after Cardmarket has published its daily price guide.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch prices
+        run: node robot/update.mjs
+        env:
+          TZ: Europe/Berlin
+          CARDTRADER_TOKEN: ${{ secrets.CARDTRADER_TOKEN }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      - name: Save price history
+        run: |
+          git config user.name "price-robot"
+          git config user.email "price-robot@users.noreply.github.com"
+          git add history
+          git diff --cached --quiet || git commit -m "Prices for $(TZ=Europe/Berlin date +%F)"
+          git pull --rebase --autostash
+          git push
+
+      - name: Publish prices for the app
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd _market
+          git init -q -b market
+          git config user.name "price-robot"
+          git config user.email "price-robot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Market snapshot $(TZ=Europe/Berlin date +%F)"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" market
