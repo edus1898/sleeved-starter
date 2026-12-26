@@ -1,7 +1,7 @@
 // sleeved price robot
 // robot/update.src.mjs
-import fs2 from "node:fs";
-import path2 from "node:path";
+import fs5 from "node:fs";
+import path5 from "node:path";
 
 // src/core/model.js
 var GAME_ORDER = ["riftbound", "onepiece", "dragonball", "lorcana", "pokemon", "cyberpunk", "magic", "yugioh", "other"];
@@ -2379,7 +2379,65 @@ var IT = {
   "Max": "Max",
   "Price changes in this period": "Variazione dei prezzi nel periodo",
   "they came free or out of a box": "avute gratis o trovate in un box",
-  "Only: {names}": "Solo: {names}"
+  "Only: {names}": "Solo: {names}",
+  "Search every card and box": "Cerca tra tutte le carte e i box",
+  "Kind of product": "Tipo di prodotto",
+  "All of them": "Tutte",
+  "Any grade": "Qualsiasi voto",
+  "{n} and up": "{n} o pi\xF9",
+  "Number": "Numero",
+  "Rarity": "Rarit\xE0",
+  "The search needs the nightly price lists. They come with sharing: set it up in Settings.": "La ricerca usa i listini aggiornati ogni notte. Arrivano con la condivisione: attivala nelle Impostazioni.",
+  "Getting the {game} list\u2026": "Carico l'elenco di {game}\u2026",
+  "{n} card": "{n} carta",
+  "{n} cards": "{n} carte",
+  "a box": "un box",
+  "Boxes": "Box",
+  "Cards": "Carte",
+  "Card, number or box": "Carta, numero o box",
+  "This group has no list of graded copies yet. Open a card to see what graded ones sold for on eBay.": "Questo gruppo non ha ancora un elenco di carte gradate. Apri una carta per vedere a quanto sono state vendute quelle gradate su eBay.",
+  "No graded copy of that is for sale on CardTrader right now.": "Al momento su CardTrader non c'\xE8 nessuna copia gradata in vendita.",
+  "No graded copy like that is for sale on CardTrader right now.": "Al momento su CardTrader non c'\xE8 nessuna carta gradata cos\xEC in vendita.",
+  "Graded cards for sale": "Carte gradate in vendita",
+  "{n} for sale": "{n} in vendita",
+  "not graded {price}": "non gradata {price}",
+  "Prices are what sellers ask on CardTrader.": "I prezzi sono quelli chiesti dai venditori su CardTrader.",
+  "Looked at lately": "Viste di recente",
+  "Newest sets": "Ultimi set usciti",
+  "See all sets": "Vedi tutti i set",
+  "Newest boxes": "Ultimi box usciti",
+  "The most valuable cards": "Le carte che valgono di pi\xF9",
+  "This set is not in the list any more.": "Questo set non \xE8 pi\xF9 nell'elenco.",
+  "Boxes and packs": "Box e bustine",
+  "See what graded ones sold for on eBay": "Vedi a quanto sono state vendute quelle gradate su eBay",
+  "No graded copy is for sale on CardTrader right now.": "Al momento su CardTrader non ci sono copie gradate in vendita.",
+  "the cheapest": "la pi\xF9 economica",
+  "Graded copies for sale": "Copie gradate in vendita",
+  "What sellers ask on CardTrader, seen on {date}.": "Prezzi chiesti dai venditori su CardTrader, visti il {date}.",
+  "This card is not in the list any more.": "Questa carta non \xE8 pi\xF9 nell'elenco.",
+  "Cheapest on sale {price}": "Il pi\xF9 economico in vendita {price}",
+  "{n} card is worth more than this box.": "{n} carta vale pi\xF9 di questo box.",
+  "{n} cards are worth more than this box.": "{n} carte valgono pi\xF9 di questo box.",
+  "No card in it is worth more than this box.": "Nessuna carta vale pi\xF9 di questo box.",
+  "It can also hold packs of other sets.": "Pu\xF2 contenere anche bustine di altri set.",
+  "Which ones you get is luck.": "Quali trovi \xE8 questione di fortuna.",
+  "Usual price on Cardmarket": "Prezzo abituale su Cardmarket",
+  "Watching it": "La stai osservando",
+  "You have one of these": "Ne hai una",
+  "You have {n} of these": "Ne hai {n}",
+  "See the whole set": "Vedi tutto il set",
+  "Other versions": "Altre versioni",
+  "Promo": "Promo",
+  "Cards of this set": "Carte di questo set",
+  "The cards of this one are not in the list.": "Le carte di questo prodotto non sono nell'elenco.",
+  "See the cards of its set": "Vedi le carte del suo set",
+  "Graded prices and other versions": "Prezzi gradate e altre versioni",
+  "Everything that can come out of it, dearest first": "Tutto quello che pu\xF2 uscirne, dalla pi\xF9 cara",
+  "What PSA, BGS and other copies go for": "A quanto vanno le copie PSA, BGS e le altre",
+  "Picture of another version: there is none of this exact one yet.": "Foto di un'altra versione: di questa esatta non c'\xE8 ancora.",
+  "another version": "altra versione",
+  "See the picture full size": "Vedi l'immagine a grandezza intera",
+  "Change the picture": "Cambia l'immagine"
 };
 
 // src/core/match.js
@@ -2572,6 +2630,10 @@ function expandImg(code, cmId = null) {
   } else if (code.startsWith("4:")) {
     u = `https://optcgapi.com/media/static/Card_Images/${code.slice(2)}.jpg`;
     h = u;
+  } else if (code.startsWith("5:")) {
+    const id = code.slice(2), at = (size) => `https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.jpg`;
+    u = at("small");
+    h = at("large");
   } else if (/^https:\/\//i.test(code)) {
     u = code;
     h = /_200w\.jpg$/.test(u) ? u.replace(/_200w\.jpg$/, "_in_1000x1000.jpg") : u;
@@ -2847,12 +2909,12 @@ function numberSingles(rows2, match, { coded = false, pair = true, skip = () => 
       continue;
     }
     if (coded) {
-      const codeOf = (x) => (String(x).match(/\b[A-Z]{1,4}\d{0,2}-\d{2,4}[A-Z]?\b/i) || [""])[0].toUpperCase();
+      const codeOf2 = (x) => (String(x).match(/\b[A-Z]{1,4}\d{0,2}-\d{2,4}[A-Z]?\b/i) || [""])[0].toUpperCase();
       for (const r of group) {
         if (r[7]) continue;
-        const code = codeOf(r[1]);
-        const same = cands.filter((c) => codeOf(c.num) === code && c.pid);
-        if (code && same.length === 1 && group.filter((x) => codeOf(x[1]) === code).length === 1) {
+        const code = codeOf2(r[1]);
+        const same = cands.filter((c) => codeOf2(c.num) === code && c.pid);
+        if (code && same.length === 1 && group.filter((x) => codeOf2(x[1]) === code).length === 1) {
           r[7] = `3:${same[0].pid}`;
           done.pictures++;
         }
@@ -3016,6 +3078,17 @@ var REF_CATS = {
   magic: [[1, "EU"]],
   yugioh: [[2, "EU"]]
 };
+async function usCards(game, { tcgcsvBase, getJson: getJson2 }) {
+  const out = /* @__PURE__ */ new Map();
+  for (const [cat] of REF_CATS[game] || []) {
+    const { byGroup } = await fetchTcgcsvCategory(tcgcsvBase, cat, getJson2);
+    for (const items of byGroup.values()) for (const c of items) {
+      const n = (c.extendedData || []).find((e) => e.name === "Number");
+      out.set(+c.productId, { name: decodeHtml(c.name || ""), number: n ? String(n.value).trim() : "", seen: !!c.imageUrl && c.imageCount !== 0 });
+    }
+  }
+  return out;
+}
 async function completeCatalog(game, rows2, exp, { tcgcsvBase, getJson: getJson2, log: log2, expLang, expCode, expTotal, west, last = true }) {
   try {
     const refs = [];
@@ -3734,6 +3807,88 @@ async function enrichDragonBallCatalog(rows2, exp, { tcgcsvBase, getJson: getJso
   if (singlesEnriched || sealedMatched) log2(`dragonball enriched: ${singlesEnriched} singles, ${sealedMatched} sealed`);
 }
 
+// robot/links.js
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import { Readable } from "node:stream";
+import { createGunzip } from "node:zlib";
+var HEADERS = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)", Accept: "application/json" };
+var plain2 = (s) => String(s).replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
+var codeOf = (s) => (String(s).match(/\(([A-Z]{1,5}\d{0,3}-\d{2,3}[A-Z]?)\b/i) || [])[1] || "";
+function fits(row, us) {
+  if (!us || !us.seen) return false;
+  const code = codeOf(row[1]);
+  if (code && us.number && us.number.toUpperCase() !== code.toUpperCase()) return false;
+  return Math.max(coverage(plain2(row[1]), us.name), coverage(plain2(us.name), row[1])) >= 0.5;
+}
+function dropEmpty(rows2, usList) {
+  let n = 0;
+  for (const r of rows2) {
+    const m = /^3:(\d+)$/.exec(r[7] || "");
+    const us = m && usList.get(+m[1]);
+    if (us && !us.seen) {
+      r[7] = "";
+      n++;
+    }
+  }
+  return n;
+}
+function fillPictures(rows2, links, usList) {
+  let n = 0;
+  for (const r of rows2) {
+    if (r[7]) continue;
+    const to = links[r[0]];
+    if (!to) continue;
+    if (typeof to === "string") r[7] = to;
+    else if (fits(r, usList.get(to))) r[7] = `3:${to}`;
+    else continue;
+    n++;
+  }
+  return n;
+}
+async function scryfallLinks(usList, { get: get2 = fetch } = {}) {
+  const load = async (url, ms) => {
+    const r = await get2(url, { headers: HEADERS, signal: AbortSignal.timeout(ms) });
+    if (!r.ok) throw new Error(`${r.status} for ${url}`);
+    return r;
+  };
+  const files = (await (await load("https://api.scryfall.com/bulk-data", 2e4)).json()).data || [];
+  const file = files.find((f) => f.type === "default_cards");
+  if (!file || !file.jsonl_download_uri) throw new Error("Scryfall has no card list");
+  const res = await load(file.jsonl_download_uri, 12e4), links = {};
+  for await (const line of readline.createInterface({ input: Readable.fromWeb(res.body).pipe(createGunzip()), crlfDelay: Infinity })) {
+    if (line.length < 10) continue;
+    const c = JSON.parse(line), us = c.tcgplayer_id && usList.get(+c.tcgplayer_id);
+    if (!c.cardmarket_id) continue;
+    if (us && us.seen) links[c.cardmarket_id] = +c.tcgplayer_id;
+    else if (/^(?:highres_scan|lowres)$/.test(c.image_status) && /^[0-9a-f-]{36}$/.test(c.id)) links[c.cardmarket_id] = `5:${c.id}`;
+  }
+  return links;
+}
+var fileOf = (hist) => path.join(hist, "links.json");
+function readLinks(hist) {
+  try {
+    return JSON.parse(fs.readFileSync(fileOf(hist), "utf8")) || {};
+  } catch {
+    return {};
+  }
+}
+function learnLinks(hist, cards, catalogs) {
+  const links = readLinks(hist), empty = /* @__PURE__ */ new Set();
+  let n = 0;
+  for (const cat of catalogs.values()) for (const r of cat.rows) if (!r[7]) empty.add(+r[0]);
+  for (const [, , ids, us] of cards || []) {
+    if (!us) continue;
+    for (const id of ids || []) if (links[id] !== us && (links[id] || empty.has(+id))) {
+      links[id] = us;
+      n++;
+    }
+  }
+  if (n) fs.writeFileSync(fileOf(hist), JSON.stringify(links));
+  return n;
+}
+
 // src/core/catalog.js
 var LANG_LABEL_RES = [
   ["ZH", /\bchinese\b(?!\s+new\s+year)|\bs-ch\b|\bt-ch\b/i],
@@ -3822,6 +3977,13 @@ function detectRowLang(row, expLabel = "", expLangCode = "") {
   const expTag = detectTextLang(expLabel);
   if (expTag) return expTag;
   return "EU";
+}
+function rowMatchesLangFilter(rowLang, filterLang) {
+  if (!filterLang || rowLang === "ALL") return true;
+  if (filterLang === "NON_EN") return rowLang !== "EU" && rowLang !== "EN";
+  if (ASIAN_LANGS.has(filterLang)) return rowLang === filterLang || rowLang === "NON_EN";
+  if (filterLang === "EN") return rowLang === "EU" || rowLang === "EN";
+  return rowLang === "EU" || rowLang === filterLang;
 }
 var IT_EN_PHRASES = [
   // Multi-word product & set phrases
@@ -4058,6 +4220,39 @@ function cardNumFromName(name) {
   const m = String(name || "").match(/#([A-Za-z]*\d+[A-Za-z]*)\b|\b([A-Za-z]*\d+)\s*\/\s*\d+\b|\b(?:OP|EB|ST|PRB)\d{2}-(\d{3})\b|\b((?:FB|FS|SB|ST|BT|TB|DB|EB|EX|SD|FP|PR)\d{0,2}-\d{2,3}[A-Z]?)\b/i);
   return m ? (m[1] || m[2] || m[3] || m[4]).replace(/^0+/, "").toLowerCase() : null;
 }
+function ctClient({ token, baseUrl = "https://api.cardtrader.com/api/v2", pause = 110, timeout = 15e3 }) {
+  const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(baseUrl);
+  return async (endpoint) => {
+    const url = `${baseUrl.replace(/\/$/, "")}${endpoint}`;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        if (!isLocal) await sleep(pause);
+        const res = await fetch(url, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+            "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)"
+          },
+          signal: AbortSignal.timeout(timeout)
+        });
+        if (res.status === 404) return null;
+        if (res.status === 429 || res.status >= 500) {
+          if (attempt < 3) {
+            await sleep(isLocal ? 50 : 1200 * attempt);
+            continue;
+          }
+          throw new Error(`${res.status} for ${endpoint}`);
+        }
+        if (!res.ok) throw new Error(`${res.status} for ${endpoint}`);
+        return await res.json();
+      } catch (e) {
+        if (attempt === 3) throw e;
+        await sleep(isLocal ? 50 : 800 * attempt);
+      }
+    }
+    return null;
+  };
+}
 async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.cardtrader.com/api/v2", bpCache = {}, today: today2, log: log2 = console.log, catalogsByGame = null, baseQuotes = null }) {
   if (!token) {
     log2("cardtrader: CARDTRADER_TOKEN not set, skipping per-language quotes");
@@ -4108,37 +4303,7 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
   }
   const targets = [...targetMap.values()];
   if (!targets.length) return { quotes: {}, fetched: 0, mapped: 0 };
-  const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(baseUrl);
-  const ctGet = async (endpoint) => {
-    const url = `${baseUrl.replace(/\/$/, "")}${endpoint}`;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        if (!isLocal) await sleep(110);
-        const res = await fetch(url, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-            "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)"
-          },
-          signal: AbortSignal.timeout(15e3)
-        });
-        if (res.status === 404) return null;
-        if (res.status === 429 || res.status >= 500) {
-          if (attempt < 3) {
-            await sleep(isLocal ? 50 : 1200 * attempt);
-            continue;
-          }
-          throw new Error(`${res.status} for ${endpoint}`);
-        }
-        if (!res.ok) throw new Error(`${res.status} for ${endpoint}`);
-        return await res.json();
-      } catch (e) {
-        if (attempt === 3) throw e;
-        await sleep(isLocal ? 50 : 800 * attempt);
-      }
-    }
-    return null;
-  };
+  const ctGet = ctClient({ token, baseUrl });
   const needsDiscovery = targets.some(({ product: p }) => {
     const ck = `${p.game}:${p.cm.id}`;
     const c = bpCache[ck];
@@ -4278,9 +4443,218 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
   return { quotes, fetched, mapped };
 }
 
+// robot/offers.js
+import fs2 from "node:fs";
+import path2 from "node:path";
+import { gzipSync } from "node:zlib";
+
+// src/core/grades.js
+var COMPANIES = [
+  ["PSA", /\bpsa/i],
+  ["BGS", /\b(?:bgs|bsg|b[ae]c+ket+)/i],
+  ["CGC", /\bcgc/i],
+  ["SGC", /\bsgc/i],
+  ["TAG", /\btag(?=\s*(?:grading|10|[1-9]\b))/i],
+  ["ACE", /\bace(?=\s*(?:grading|10|[1-9]\b))/i],
+  ["GRAAD", /\bgra+d\b(?!\s*(?:card|company))|\bgraad/i],
+  ["AiGrading", /\bai[\s.]?gra(?:d|iding)(?:ing|ed)?/i],
+  ["Bazaverse", /\bbazaverse/i],
+  ["AOG", /\baog/i],
+  ["RPA", /\brpa\b/i],
+  ["CCC", /\bccc\b/i],
+  ["PCA", /\bpca\b/i],
+  ["GCA", /\bgca\b/i],
+  ["UCG", /\bucg\b/i],
+  ["CGS", /\bcgs\b/i],
+  ["ARS", /\bars\b(?=\s*\d)/i],
+  ["AP Grading", /\bap grading/i]
+];
+var GRADERS = COMPANIES.map((x) => x[0]);
+var GRADE = /(?<![\d#€$.,/])(10|[1-9](?:[.,]5)?)(?:[.,]0)?(?![\d]|[.,]\d|\s*[€$%]|st\b|nd\b|rd\b|th\b|\s*x\b)/i;
+var HOPE = /\b(?:potential|possible|potenziale|possibile|candidate|candidata|ready|worthy|contender)\b/i;
+function readGrade(text) {
+  const s = String(text || "").replace(/\s+/g, " ");
+  let best = null;
+  for (const [co, re] of COMPANIES) {
+    const m2 = re.exec(s);
+    if (m2 && (!best || m2.index < best.at)) best = { co, at: m2.index, end: m2.index + m2[0].length };
+  }
+  if (!best || HOPE.test(s)) return null;
+  const after = s.slice(best.end, best.end + 40), near = s.slice(0, best.at).slice(-14);
+  const m = GRADE.exec(after) || /(?:^|[^\d#€$.,/])(10|[1-9](?:[.,]5)?)(?:[.,]0)?\s*[-:|[(]?\s*$/.exec(near);
+  if (!m) return null;
+  let grade = m[1].replace(",", ".");
+  if (grade === "10") {
+    if (best.co === "BGS" && /black\s*label/i.test(s)) grade = "10 Black Label";
+    else if (best.co === "CGC" && /pristine/i.test(s)) grade = "10 Pristine";
+  }
+  return best.co === "CCC" && grade === "1" ? null : { co: best.co, grade };
+}
+var gradeWorth = (g) => parseFloat(g) + (/Black|Pristine/.test(g) ? 0.1 : 0);
+
+// robot/offers.js
+var GOOD = /^(mint|near\s*mint)/i;
+var isYes = (v) => v === true || v === "true" || v === 1 || v === "1";
+var LANGS = { en: "EN", it: "IT", jp: "JP", ja: "JP", de: "DE", fr: "FR", es: "ES", kr: "KO", ko: "KO", "zh-cn": "ZH", "zh-tw": "ZH" };
+var SLAB_FIELDS = ["card", "lang", "foil", "price", "company", "grade", "text"];
+var FIELDS = ["card", "lang", "foil", "offers", "copies", "sellers", "low", "third", "tenth", "mintOffers", "mintLow"];
+function sumOffers(card, items) {
+  const groups = /* @__PURE__ */ new Map();
+  let graded = 0;
+  const slabs = [];
+  for (const it of items || []) {
+    if (!it || it.on_vacation === true || it.bundle_size != null && Number(it.bundle_size) > 1) continue;
+    const eur = extractEurPrice(it);
+    if (it.graded === true) graded++;
+    if (eur == null) continue;
+    let lang2 = "", foil = 0;
+    const props = it.properties_hash || it.properties || {};
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "language" || k.endsWith("_language")) lang2 = String(v || "").toLowerCase();
+      else if ((k === "foil" || k.endsWith("_foil") || k === "pokemon_reverse") && isYes(v)) foil = 1;
+    }
+    if (it.graded === true) {
+      const text = String(it.description || "").trim(), g2 = readGrade(text);
+      slabs.push([card, LANGS[lang2] || "", foil, eur, g2 ? g2.co : "", g2 ? g2.grade : "", g2 ? "" : text.slice(0, 120)]);
+      continue;
+    }
+    const key = `${lang2}|${foil}`;
+    if (!groups.has(key)) groups.set(key, { lang: lang2, foil, all: [], mint: [], copies: 0, sellers: /* @__PURE__ */ new Set() });
+    const g = groups.get(key);
+    g.all.push(eur);
+    if (GOOD.test(String(props.condition || it.condition || ""))) g.mint.push(eur);
+    g.copies += Math.max(1, Math.round(+it.quantity || 1));
+    if (it.user && it.user.id != null) g.sellers.add(it.user.id);
+  }
+  const rows2 = [...groups.values()].map((g) => {
+    g.all.sort((a, b) => a - b);
+    return [card, g.lang, g.foil, g.all.length, g.copies, g.sellers.size, g.all[0], g.all[2] ?? null, g.all[9] ?? null, g.mint.length, g.mint.length ? Math.min(...g.mint) : null];
+  });
+  return { rows: rows2, graded, slabs };
+}
+function setsForTonight(expansions, gameOf, nightly, today2) {
+  const day = Math.floor(Date.parse(today2) / 864e5) % 7;
+  const mine = expansions.filter((e) => gameOf.has(+e.game_id));
+  const newest = (a, b) => +b.id - +a.id;
+  const every = mine.filter((e) => nightly.includes(gameOf.get(+e.game_id))).sort(newest);
+  const rest = mine.filter((e) => !nightly.includes(gameOf.get(+e.game_id)) && +e.id % 7 === day).sort(newest);
+  return [...every, ...rest];
+}
+async function saveOffers({ token, baseUrl, games = [], nightly = [], minutes = 6, pause = 250, out, today: today2, log: log2 = console.log }) {
+  const t0 = Date.now();
+  const ask = ctClient({ token, baseUrl, pause, timeout: 3e4 });
+  const gameOf = /* @__PURE__ */ new Map();
+  for (const g of toArr(await ask("/games"))) {
+    const label = `${g.name || ""} ${g.display_name || ""}`.trim();
+    const mine = games.find((k) => CT_GAME_RE[k] && CT_GAME_RE[k].test(label));
+    if (mine) gameOf.set(+g.id, mine);
+  }
+  const sets = setsForTonight(toArr(await ask("/expansions")), gameOf, nightly, today2);
+  const res = { date: today2, fields: FIELDS, rows: [], graded: {}, slabFields: SLAB_FIELDS, slabs: [], cards: [], sets: {} };
+  let read = 0, failed = 0, inRow = 0, next = 0, stop = "";
+  const readSet = async (e) => {
+    const forSale = await ask(`/marketplace/products?expansion_id=${e.id}`);
+    const cards = toArr(await ask(`/blueprints/export?expansion_id=${e.id}`));
+    for (const [card, items] of Object.entries(forSale && !Array.isArray(forSale) ? forSale : {})) {
+      if (!Array.isArray(items) || !items.length) continue;
+      const s = sumOffers(+card, items);
+      for (const r of s.rows) res.rows.push(r);
+      if (s.graded) {
+        res.graded[card] = s.graded;
+        res.slabs.push(...s.slabs);
+      }
+    }
+    for (const b of cards) {
+      const cm = toArr(b.card_market_ids).map(Number);
+      res.cards.push([+b.id, +e.id, cm, b.tcg_player_id != null ? +b.tcg_player_id : null, cm.length ? null : [b.name, b.version].filter(Boolean).join(" ")]);
+    }
+    res.sets[e.id] = [gameOf.get(+e.game_id), e.name || ""];
+  };
+  const worker = async () => {
+    while (!stop && next < sets.length && Date.now() - t0 < minutes * 6e4) {
+      const e = sets[next++];
+      try {
+        await readSet(e);
+        read++;
+        inRow = 0;
+      } catch (err) {
+        failed++;
+        if (++inRow >= 6) stop = err.message;
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (stop) log2("offers: CardTrader is not answering, stopped for tonight:", stop);
+  const zipped = gzipSync(JSON.stringify(res), { level: 9 });
+  fs2.writeFileSync(path2.join(out, "offers.json.gz"), zipped);
+  const named = res.slabs.filter((x) => x[4]).length;
+  log2(`offers: ${read} of ${sets.length} sets, ${res.rows.length} rows for ${new Set(res.rows.map((r) => r[0])).size} cards${failed ? `, ${failed} sets failed` : ""}, ${Math.round(zipped.length / 1024)} KB, ${res.slabs.length} graded copies (${named} with a clear grade), ${Math.round((Date.now() - t0) / 1e3)} seconds`);
+  return res;
+}
+
+// robot/graded.js
+import fs3 from "node:fs";
+import path3 from "node:path";
+import { execFileSync } from "node:child_process";
+var KEEP_DAYS = 10;
+function lastPublished(root, log2 = () => {
+}) {
+  let ready = false;
+  return (game) => {
+    try {
+      if (!ready) {
+        execFileSync("git", ["fetch", "-q", "--depth=1", "origin", "market"], { cwd: root, timeout: 9e4, stdio: "pipe" });
+        ready = true;
+      }
+      return JSON.parse(execFileSync("git", ["show", `FETCH_HEAD:graded-${game}.json`], { cwd: root, maxBuffer: 1 << 28, stdio: "pipe" }).toString());
+    } catch (e) {
+      log2(`graded: no earlier list for ${game}`);
+      return null;
+    }
+  };
+}
+function gradedCards(game, res, cat, before, today2) {
+  const byId = cat ? new Map(cat.rows.map((r) => [+r[0], r])) : /* @__PURE__ */ new Map(), langs = cat ? inferExpLangs(cat) : {};
+  const fits2 = (id, lang2) => {
+    const r = byId.get(id);
+    return !lang2 || rowMatchesLangFilter(detectRowLang(r, (cat.exp || {})[r[2]] || "", langs[r[2]] || ""), lang2);
+  };
+  const info = new Map(res.cards.map((c) => [c[0], c])), found = /* @__PURE__ */ new Map();
+  for (const [card, lang2, foil, price, co, grade] of res.slabs) {
+    const c = info.get(card);
+    if (!co || !c || (res.sets[c[1]] || [])[0] !== game) continue;
+    const pages = c[2].filter((id) => byId.has(id)), own = pages.filter((id) => fits2(id, lang2));
+    const page = own.length === 1 ? own[0] : !own.length && pages.length === 1 ? pages[0] : null;
+    if (!page) continue;
+    if (!found.has(page)) found.set(page, { s: c[1], g: /* @__PURE__ */ new Map() });
+    const g = found.get(page).g, k = [co, grade, lang2, foil].join("|"), x = g.get(k);
+    if (!x) g.set(k, [co, grade, lang2, foil, price, 1]);
+    else {
+      x[4] = Math.min(x[4], price);
+      x[5]++;
+    }
+  }
+  const cards = {};
+  for (const [id, o] of Object.entries(before && before.cards || {})) {
+    if (!res.sets[o.s] && byId.has(+id) && (Date.parse(today2) - Date.parse(o.d)) / 864e5 <= KEEP_DAYS) cards[id] = o;
+  }
+  for (const [id, { s, g }] of found) cards[id] = { s, d: today2, l: [...g.values()].sort((a, b) => gradeWorth(b[1]) - gradeWorth(a[1]) || b[4] - a[4]) };
+  return { game, updated: today2, cards };
+}
+function saveGraded({ res, catalogs, before, out, today: today2, log: log2 = console.log }) {
+  const said = [];
+  for (const [game, cat] of catalogs) {
+    const made = gradedCards(game, res, cat, before(game), today2), n = Object.keys(made.cards).length;
+    if (!n) continue;
+    fs3.writeFileSync(path3.join(out, `graded-${game}.json`), JSON.stringify(made));
+    said.push(`${game} ${n}`);
+  }
+  log2(`graded: cards with graded copies for sale: ${said.join(", ") || "none"}`);
+}
+
 // robot/scan.js
-import fs from "node:fs";
-import path from "node:path";
+import fs4 from "node:fs";
+import path4 from "node:path";
 
 // src/core/scan.js
 var CELLS_X = 16;
@@ -4679,10 +5053,10 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
   const raw = new Float32Array(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.length)), feats = CELLS_X * CELLS_Y * 3;
   const table = { dim: index.dim, mu: raw.subarray(0, feats), v: raw.subarray(feats) };
   if (raw.length !== feats * (index.dim + 1)) throw new Error("the picture data does not fit this robot");
-  const file = path.join(hist, "scan.json");
+  const file = path4.join(hist, "scan.json");
   let mem = null;
   try {
-    mem = JSON.parse(fs.readFileSync(file, "utf8"));
+    mem = JSON.parse(fs4.readFileSync(file, "utf8"));
   } catch {
   }
   if (!mem || mem.table !== index.table) mem = { table: index.table, p: {}, miss: {} };
@@ -4696,7 +5070,7 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
       if (status !== 206 && buf.length < len + 4) throw new Error(`short file ${p.f}`);
       for (const c of JSON.parse(buf.toString("utf8", 4, 4 + len))) base.add(c);
     }
-    const codes = [...new Set(cat.rows.filter((r) => r[3] === 0 && r[7] && !base.has(r[7])).map((r) => r[7]))];
+    const codes = [...new Set(cat.rows.filter((r) => r[3] === 0 && r[7] && !base.has(r[7]) && !(cat.noScan && cat.noScan.has(r[7]))).map((r) => r[7]))];
     const had = mem.p[game] || {}, now = {};
     for (const c of codes) if (had[c]) now[c] = had[c];
     const todo = codes.filter((c) => !now[c] && !(mem.miss[c] > old) && address(c)).slice(-limit);
@@ -4717,25 +5091,25 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
     await Promise.all(Array.from({ length: 8 }, work));
     mem.p[game] = now;
     const all = Object.keys(now);
-    if (all.length) fs.writeFileSync(path.join(out, `scan-${game}.json`), JSON.stringify({ table: index.table, codes: all, p: Buffer.concat(all.map((c) => Buffer.from(now[c], "base64"))).toString("base64") }));
+    if (all.length) fs4.writeFileSync(path4.join(out, `scan-${game}.json`), JSON.stringify({ table: index.table, codes: all, p: Buffer.concat(all.map((c) => Buffer.from(now[c], "base64"))).toString("base64") }));
     if (added || todo.length) log2(`${game}: ${added} new cards can be scanned${todo.length ? `, ${todo.length} left for tomorrow` : ""}`);
   }
   mem.miss = missed;
-  fs.writeFileSync(file, JSON.stringify(mem));
+  fs4.writeFileSync(file, JSON.stringify(mem));
 }
 
 // robot/update.src.mjs
 var ROOT = process.env.DATA_DIR || ".";
-var OUT = path2.join(ROOT, "_market");
-var HIST = path2.join(ROOT, "history");
+var OUT = path5.join(ROOT, "_market");
+var HIST = path5.join(ROOT, "history");
 var BASE = process.env.CM_BASE || "https://downloads.s3.cardmarket.com/productCatalog";
 var TCGCSV = process.env.TCGCSV_BASE || "https://tcgcsv.com/tcgplayer";
 var APP = process.env.APP_BASE || "https://edus1898.github.io/sleeved";
-var KEEP_DAYS = 400;
+var KEEP_DAYS2 = 400;
 var today = process.env.ROBOT_DATE || isoDate(/* @__PURE__ */ new Date());
 var readJson = (p, fallback) => {
   try {
-    return JSON.parse(fs2.readFileSync(p, "utf8"));
+    return JSON.parse(fs5.readFileSync(p, "utf8"));
   } catch {
     return fallback;
   }
@@ -4836,9 +5210,9 @@ function expansionLabels(sealed) {
 }
 function loadHistory() {
   const all = {};
-  if (!fs2.existsSync(HIST)) return all;
-  for (const f of fs2.readdirSync(HIST).filter((x) => /^\d{4}-\d{2}\.json$/.test(x)).sort()) {
-    const j = readJson(path2.join(HIST, f), {});
+  if (!fs5.existsSync(HIST)) return all;
+  for (const f of fs5.readdirSync(HIST).filter((x) => /^\d{4}-\d{2}\.json$/.test(x)).sort()) {
+    const j = readJson(path5.join(HIST, f), {});
     for (const key of Object.keys(j)) Object.assign(all[key] ||= {}, j[key]);
   }
   return all;
@@ -4943,7 +5317,7 @@ async function findImages(products, cache, catalogImgs = /* @__PURE__ */ new Map
   return found;
 }
 function buildTracked(history, quotes, updated) {
-  const from = addDays(today, -(KEEP_DAYS - 1));
+  const from = addDays(today, -(KEEP_DAYS2 - 1));
   const dates = /* @__PURE__ */ new Set();
   for (const key of Object.keys(history)) for (const d2 of Object.keys(history[key])) if (d2 >= from && d2 <= today) dates.add(d2);
   const d = [...dates].sort();
@@ -5006,22 +5380,23 @@ function resolveOrderImages(state, catalogsByGame, checkDate = today) {
   return out;
 }
 async function main() {
-  const config = readJson(path2.join(ROOT, "robot", "config.json"), {});
+  const config = readJson(path5.join(ROOT, "robot", "config.json"), {});
   const games = gamesFor(config);
-  const state = normalize(readJson(path2.join(ROOT, "data.json"), {}));
+  const state = normalize(readJson(path5.join(ROOT, "data.json"), {}));
   const allProducts = list(state, "products");
   const products = allProducts.filter((p) => p.cm && p.cm.id && p.kind !== "graded");
   setLang(config.language === "it" ? "it" : "en", config.language === "it" ? IT : {});
-  fs2.mkdirSync(OUT, { recursive: true });
-  fs2.mkdirSync(HIST, { recursive: true });
+  fs5.mkdirSync(OUT, { recursive: true });
+  fs5.mkdirSync(HIST, { recursive: true });
   const month = today.slice(0, 7);
-  const shardPath = path2.join(HIST, `${month}.json`);
+  const shardPath = path5.join(HIST, `${month}.json`);
   const shard = readJson(shardPath, {});
   const quotes = {};
   let priced = 0;
   const failed = [];
   const catalogImgs = /* @__PURE__ */ new Map();
   const catalogsByGame = /* @__PURE__ */ new Map();
+  const usLists = /* @__PURE__ */ new Map(), saveCatalog = /* @__PURE__ */ new Map();
   const shouldEnrich = !process.env.CM_BASE || process.env.CATALOG_ENRICH === "1";
   for (const [game, id] of Object.entries(games)) {
     if (!id) continue;
@@ -5076,7 +5451,29 @@ async function main() {
           else if (game === "dragonball") await enrichDragonBallCatalog(out, exp, { tcgcsvBase: TCGCSV, getJson, log });
           await complete(true);
         }
-        catalogsByGame.set(game, { rows: out, exp, expLang, expIt, cats });
+        const noScan = /* @__PURE__ */ new Set();
+        if (shouldEnrich) {
+          try {
+            const us = await usCards(game, { tcgcsvBase: TCGCSV, getJson });
+            usLists.set(game, us);
+            const gone = dropEmpty(out, us);
+            let more = 0;
+            if (game === "magic") {
+              const had = new Set(out.map((r) => r[7]));
+              try {
+                more += fillPictures(out, await scryfallLinks(us), us);
+              } catch (e) {
+                log("magic: Scryfall did not answer:", e.message);
+              }
+              for (const r of out) if (r[7] && !had.has(r[7])) noScan.add(r[7]);
+            }
+            more += fillPictures(out, readLinks(HIST), us);
+            log(`${game}: ${more} more pictures by number, ${gone} that do not exist left out, ${out.filter((r) => !r[7]).length} of ${out.length} still without`);
+          } catch (e) {
+            log(`${game}: no more pictures tonight:`, e.message);
+          }
+        }
+        catalogsByGame.set(game, { rows: out, exp, expLang, expIt, cats, noScan });
         for (const r of out) {
           if (!r[7]) continue;
           const im = expandImg(r[7], r[0]);
@@ -5088,7 +5485,8 @@ async function main() {
         if (Object.keys(cats).length) catPayload.cats = cats;
         if (Object.keys(expCode).length) catPayload.expCode = expCode;
         if (Object.keys(expTotal).length) catPayload.expTotal = expTotal;
-        fs2.writeFileSync(path2.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload));
+        saveCatalog.set(game, () => fs5.writeFileSync(path5.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload)));
+        saveCatalog.get(game)();
         log(`${game}: catalog with ${out.length} products`);
       }
     }
@@ -5096,7 +5494,7 @@ async function main() {
   const ctToken = process.env.CARDTRADER_TOKEN || "";
   const ctBase = process.env.CT_BASE || "https://api.cardtrader.com/api/v2";
   if (ctToken) {
-    const bpPath = path2.join(HIST, "ct-blueprints.json");
+    const bpPath = path5.join(HIST, "ct-blueprints.json");
     const bpCache = readJson(bpPath, {});
     try {
       const ct = await fetchCardTraderLangQuotes(state, { token: ctToken, baseUrl: ctBase, bpCache, today, log, catalogsByGame, baseQuotes: quotes });
@@ -5104,24 +5502,24 @@ async function main() {
         quotes[k] = q;
         (shard[k] ||= {})[today] = [q.trend, q.low, null, null, null];
       }
-      fs2.writeFileSync(bpPath, JSON.stringify(bpCache));
+      fs5.writeFileSync(bpPath, JSON.stringify(bpCache));
     } catch (e) {
       log("cardtrader lookup failed:", e.message);
     }
   }
-  fs2.writeFileSync(shardPath, JSON.stringify(shard));
+  fs5.writeFileSync(shardPath, JSON.stringify(shard));
   const history = loadHistory();
   const updated = (/* @__PURE__ */ new Date()).toISOString();
   const tracked = buildTracked(history, quotes, updated);
   if (config.pictures !== false) {
-    const imgPath = path2.join(HIST, "images.json");
+    const imgPath = path5.join(HIST, "images.json");
     const cache = readJson(imgPath, {});
     try {
       await findImages(allProducts, cache, catalogImgs);
     } catch (e) {
       log("picture lookup failed:", e.message);
     }
-    fs2.writeFileSync(imgPath, JSON.stringify(cache));
+    fs5.writeFileSync(imgPath, JSON.stringify(cache));
     tracked.img = {};
     for (const p of allProducts) {
       const c = cache[p.id];
@@ -5142,7 +5540,7 @@ async function main() {
   }
   tracked.orderImg = resolveOrderImages(state, catalogsByGame, today);
   tracked.orderChecked = today;
-  fs2.writeFileSync(path2.join(OUT, "tracked.json"), JSON.stringify(tracked));
+  fs5.writeFileSync(path5.join(OUT, "tracked.json"), JSON.stringify(tracked));
   log(`${priced} of ${products.length} tracked products priced for ${today}`);
   const s = settings(state);
   const nf = new Intl.NumberFormat(config.language === "it" ? "it-IT" : "en-IE", { style: "currency", currency: s.currency || "EUR" });
@@ -5167,12 +5565,39 @@ async function main() {
   if (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() === reportDay && list(state, "orders").length) {
     await notify(reportText(weeklyReport(state, book, today), state, money, t));
   }
+  if (config.offers && ctToken) {
+    let res = { slabs: [], cards: [], sets: {} };
+    try {
+      res = await saveOffers({ ...config.offers, token: ctToken, baseUrl: ctBase, games: Object.keys(games), out: OUT, today, log });
+    } catch (e) {
+      log("offers skipped:", e.message);
+    }
+    try {
+      const learned = learnLinks(HIST, res.cards, catalogsByGame), links = learned ? readLinks(HIST) : {};
+      let more = 0;
+      if (learned) for (const [game, us] of usLists) {
+        const n = fillPictures(catalogsByGame.get(game).rows, links, us);
+        if (n) {
+          saveCatalog.get(game)();
+          more += n;
+        }
+      }
+      log(`pictures: ${learned} new links from CardTrader, ${more} more pictures`);
+    } catch (e) {
+      log("picture links skipped:", e.message);
+    }
+    try {
+      saveGraded({ res, catalogs: catalogsByGame, before: lastPublished(ROOT, log), out: OUT, today, log });
+    } catch (e) {
+      log("graded list skipped:", e.message);
+    }
+  }
   if (failed.length) {
     log("failed games:", failed.join(", "));
     if (failed.length === Object.keys(games).length) process.exitCode = 1;
   }
 }
-if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs2.realpathSync(process.argv[1])}`).href)) {
+if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs5.realpathSync(process.argv[1])}`).href)) {
   main().catch((e) => {
     console.error(e);
     process.exit(1);
