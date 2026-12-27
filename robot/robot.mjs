@@ -507,6 +507,14 @@ function priceAt(series, date) {
   }
   return ans < 0 ? null : series[ans].v;
 }
+function startPrice(b, date) {
+  const s = b && b.series || [];
+  if (!s.length) return null;
+  const at = priceAt(s, date), old = b.earlier || [];
+  if (at != null || !old.length) return at ?? s[0].v;
+  const then = priceAt(old, date) ?? old[0].v, joined = priceAt(old, s[0].d);
+  return then > 0 && joined > 0 ? s[0].v * then / joined : s[0].v;
+}
 function daily(series, from, to) {
   const out = [];
   if (!series || !series.length) return out;
@@ -592,7 +600,7 @@ function buildBook(state, market, basis = "trend") {
     const langKey = pLang ? cmLangKey(p, pLang) : null;
     const mkBase = baseKey && market && market.p ? market.p[baseKey] : null;
     const mkLang = langKey && market && market.p ? market.p[langKey] : null;
-    let series = [], quote = null, cmQuote = null, langQuote = null, source = "none", priceLang = "", updated = null;
+    let series = [], quote = null, cmQuote = null, langQuote = null, source = "none", priceLang = "", updated = null, earlier = [];
     if (p.kind !== "graded") {
       const langSeries = mkLang ? readSeries(mkLang) : [];
       if (mkLang && (langSeries.length || mkLang.q)) {
@@ -617,6 +625,11 @@ function buildBook(state, market, basis = "trend") {
         source = "cardmarket";
       }
     }
+    if (source !== "none") {
+      earlier = mkBase ? readSeries(mkBase) : [];
+      const seen = p.q ? +(basis !== "low" ? p.q.trend : p.cm && p.cm.foil ? 0 : p.q.low) || 0 : 0;
+      if (seen > 0 && (!earlier.length || p.q.d < earlier[0].d)) earlier.unshift({ d: p.q.d, v: seen });
+    }
     if (manualBy[p.id] && manualBy[p.id].length) {
       if (p.priceMode === "manual") {
         const byDate = /* @__PURE__ */ new Map();
@@ -624,6 +637,7 @@ function buildBook(state, market, basis = "trend") {
         series = [...byDate.entries()].map(([d, v]) => ({ d, v })).sort((a, b) => a.d < b.d ? -1 : 1);
         source = "manual";
         quote = null;
+        earlier = [];
       } else if (source === "none" || p.kind === "graded" || source !== "cardtrader" && series.length <= 1) {
         const byDate = new Map(series.map((s) => [s.d, s.v]));
         for (const m of manualBy[p.id]) byDate.set(m.d, m.v);
@@ -631,7 +645,7 @@ function buildBook(state, market, basis = "trend") {
         if (source === "none" || p.kind === "graded") source = "manual";
       }
     }
-    book.set(p.id, { series, quote, cmQuote, langQuote, source, priceLang, updated });
+    book.set(p.id, { series, quote, cmQuote, langQuote, source, priceLang, updated, earlier });
   }
   return book;
 }
@@ -868,6 +882,14 @@ function positions(state, book, today2 = isoDate(), lotData = null) {
     const value = price != null ? price * p.qty : p.cost;
     const memberValue = {};
     for (const k of Object.keys(p.memberQty)) memberValue[k] = (price != null ? price : p.cost / p.qty) * p.memberQty[k];
+    let pulledQty = 0, pulledStart = 0;
+    if (price != null) {
+      for (const l of p.lots) if (l.sourceOpenId) {
+        pulledQty += l.left;
+        pulledStart += l.left * startPrice(b, l.date);
+      }
+    }
+    const base = p.cost + pulledStart, plPct = p.cost > 0 ? (value / p.cost - 1) * 100 : null;
     const ag = activeGradings[p.pid];
     const effLang = effectiveProductLang(product, p.lots);
     const langs = p.langs.size > 1 ? [...p.langs] : effLang ? [effLang] : [...p.langs];
@@ -887,7 +909,10 @@ function positions(state, book, today2 = isoDate(), lotData = null) {
       value,
       avgCost: p.cost / p.qty,
       pl: value - p.cost,
-      plPct: p.cost > 0 ? (value / p.cost - 1) * 100 : null,
+      plPct,
+      pulledQty: round2(pulledQty),
+      pulledStart: round2(pulledStart),
+      growPct: pulledQty ? base > 0 ? (value / base - 1) * 100 : null : plPct,
       stats,
       quote: b.quote,
       cmQuote: b.cmQuote || b.quote || null,
@@ -970,8 +995,9 @@ function openedSummary(state, book, today2 = isoDate(), lotData = null) {
       const sold = soldFrom.get(l.id) || { qty: 0, value: 0 };
       const kept = Math.max(0, +l.qty - sold.qty);
       const val2 = round2(unitPrice * kept + sold.value);
+      const start = startPrice(b, o.date), unpriced = marketPrice == null && kept > 1e-9;
       const arr = pullsByOpenId.get(o.sourceOpenId) || [];
-      arr.push({ orderId: o.id, lineId: l.id, pid: p.id, product: p, qty: +l.qty, unitPrice, unpriced: marketPrice == null && kept > 1e-9, sold: sold.qty, value: val2, date: o.date });
+      arr.push({ orderId: o.id, lineId: l.id, pid: p.id, product: p, qty: +l.qty, unitPrice, unpriced, sold: sold.qty, value: val2, date: o.date, start, growPct: start > 0 && !unpriced ? (val2 / (start * +l.qty) - 1) * 100 : null });
       pullsByOpenId.set(o.sourceOpenId, arr);
     }
   }
@@ -2352,6 +2378,12 @@ var IT = {
   "Spreadsheet, save, restore or erase": "Foglio di calcolo, salva, ripristina o cancella",
   "Who shares the cash": "Chi divide i contanti",
   "Pulled from {name}": "Trovata in {name}",
+  "From a box, since it was pulled": "Da un box, da quando \xE8 stata trovata",
+  "From a box: the % starts from what the card was worth when it was pulled.": "Da un box: la % parte da quanto valeva la carta quando \xE8 stata trovata.",
+  "from a box": "da un box",
+  "{n} from a box": "{n} da un box",
+  "Worth when pulled": "Valore quando trovata",
+  "Since it was pulled": "Da quando \xE8 stata trovata",
   "Got it for free": "Avuto gratis",
   "Bought for {price}": "Comprato a {price}",
   "Opened more than once": "Aperti pi\xF9 di una volta",
@@ -2434,8 +2466,9 @@ var IT = {
   "Graded prices and other versions": "Prezzi gradate e altre versioni",
   "Everything that can come out of it, dearest first": "Tutto quello che pu\xF2 uscirne, dalla pi\xF9 cara",
   "What PSA, BGS and other copies go for": "A quanto vanno le copie PSA, BGS e le altre",
-  "Picture of another version: there is none of this exact one yet.": "Foto di un'altra versione: di questa esatta non c'\xE8 ancora.",
-  "another version": "altra versione",
+  "Picture of something similar: there is none of this exact one yet.": "Foto simile: quella esatta non c'\xE8 ancora.",
+  "The letters are its real language.": "Le lettere dicono la lingua vera.",
+  "similar picture": "foto simile",
   "See the picture full size": "Vedi l'immagine a grandezza intera",
   "Change the picture": "Cambia l'immagine"
 };
@@ -2635,25 +2668,366 @@ function expandImg(code, cmId = null) {
     u = at("small");
     h = at("large");
   } else if (/^https:\/\//i.test(code)) {
-    u = code;
-    h = /_200w\.jpg$/.test(u) ? u.replace(/_200w\.jpg$/, "_in_1000x1000.jpg") : u;
+    u = code.replace("//cardtrader.com/", "//www.cardtrader.com/");
+    h = bigImg({ u });
   }
   if (!u) return null;
   return { t: "url", u, h: h || u, auto: 1, ...cmId ? { cmId: +cmId } : {} };
+}
+function bigImg(img) {
+  if (!img) return "";
+  if (img.h) return img.h;
+  return String(img.u || "").replace(/_200w\.jpg$/, "_in_1000x1000.jpg").replace(/(cardtrader\.com\/uploads\/blueprints\/image\/\d+\/)preview_/, "$1show_").replace(/^(https:\/\/assets\.tcgdex\.net\/.+)\/low\.webp$/, "$1/high.webp");
+}
+
+// src/core/catalog.js
+var LANG_LABEL_RES = [
+  ["ZH", /\bchinese\b(?!\s+new\s+year)|\bs-ch\b|\bt-ch\b/i],
+  ["KO", /\bkorean\b/i],
+  ["JP", /\bjapanese\b|\bjapan\b|\basia\s+region\s+lega?l?\b|\bjp\b|\bjpn\b/i],
+  ["TH", /\bthai\b|\bthailand\b/i],
+  ["ID", /\bindonesian\b|\bid\/th\b/i],
+  ["FR", /\bfrench(?:\s+exclusive|\s+edition)?\b|\(fr\)/i],
+  ["DE", /\bgerman(?:\s+exclusive|\s+edition)?\b|\(de\)/i],
+  ["IT", /\bitalian(?:\s+exclusive|\s+edition)?\b|\(it\)/i],
+  ["ES", /\bspanish(?:\s+exclusive|\s+edition)?\b|\(es\)/i],
+  ["PT", /\bportuguese(?:\s+exclusive|\s+edition)?\b|\(pt\)/i]
+];
+var IMG_LANG_PREFIX = [
+  ["JP", /^0:ja\//i],
+  ["ZH", /^0:zh-/i],
+  ["KO", /^0:ko\//i],
+  ["TH", /^0:th\//i],
+  ["ID", /^0:id\//i]
+];
+var ASIAN_LANGS = /* @__PURE__ */ new Set(["JP", "ZH", "KO", "TH", "ID"]);
+function detectImgLang(imgCode) {
+  const s = String(imgCode || "");
+  if (!s) return "";
+  for (const [code, re] of IMG_LANG_PREFIX) if (re.test(s)) return code;
+  return "";
+}
+function detectTextLang(text) {
+  const s = String(text || "");
+  if (!s) return "";
+  if (/\bnon-?english\b/i.test(s)) return "NON_EN";
+  for (const [code, re] of LANG_LABEL_RES) if (re.test(s)) return code;
+  return "";
+}
+var langsOf = /* @__PURE__ */ new WeakMap();
+function inferExpLangs(cat) {
+  if (!cat) return {};
+  if (!langsOf.has(cat)) langsOf.set(cat, workOutExpLangs(cat));
+  return langsOf.get(cat);
+}
+function workOutExpLangs(cat) {
+  const out = { ...cat && cat.expLang || {} };
+  if (!cat || !Array.isArray(cat.rows)) return out;
+  const exp = cat.exp || {};
+  const counts = /* @__PURE__ */ new Map();
+  for (const r of cat.rows) {
+    if (!r || r[3] !== 0) continue;
+    const eid = String(r[2] ?? 0);
+    if (out[eid]) continue;
+    const il = detectImgLang(r[7]);
+    if (!il && !(r[7] && /^0:en\//i.test(String(r[7])))) continue;
+    let c = counts.get(eid);
+    if (!c) {
+      c = { total: 0, langs: {} };
+      counts.set(eid, c);
+    }
+    c.total++;
+    const key = il || "EN";
+    c.langs[key] = (c.langs[key] || 0) + 1;
+  }
+  for (const [eid, label] of Object.entries(exp)) {
+    if (out[eid]) continue;
+    const tl = detectTextLang(label);
+    if (tl && tl !== "NON_EN") out[eid] = tl;
+  }
+  for (const [eid, c] of counts) {
+    if (out[eid] || c.total < 2) continue;
+    for (const [code, n] of Object.entries(c.langs)) {
+      if (ASIAN_LANGS.has(code) && n / c.total >= 0.5) {
+        out[eid] = code;
+        break;
+      }
+    }
+  }
+  return out;
+}
+function detectRowLang(row, expLabel = "", expLangCode = "") {
+  const name = row && row[1] ? String(row[1]) : "";
+  const single = row && row[3] === 0;
+  if (single && expLangCode) return expLangCode;
+  const nameTag = detectTextLang(name);
+  if (nameTag) return nameTag;
+  if (expLangCode) return expLangCode === "ALL" ? "EU" : expLangCode;
+  const imgTag = detectImgLang(row && row[7]);
+  if (imgTag) return imgTag;
+  const expTag = detectTextLang(expLabel);
+  if (expTag) return expTag;
+  return "EU";
+}
+function rowMatchesLangFilter(rowLang, filterLang) {
+  if (!filterLang || rowLang === "ALL") return true;
+  if (filterLang === "NON_EN") return rowLang !== "EU" && rowLang !== "EN";
+  if (ASIAN_LANGS.has(filterLang)) return rowLang === filterLang || rowLang === "NON_EN";
+  if (filterLang === "EN") return rowLang === "EU" || rowLang === "EN";
+  return rowLang === "EU" || rowLang === filterLang;
+}
+var IT_EN_PHRASES = [
+  // Multi-word product & set phrases
+  ["set allenatore fuoriclasse", "elite trainer box"],
+  ["allenatore fuoriclasse", "elite trainer box"],
+  ["scatola di bustine", "booster box"],
+  ["box di bustine", "booster box"],
+  ["box bustine", "booster box"],
+  ["mazzo precostruito", "preconstructed deck"],
+  ["mazzo introduttivo", "starter deck"],
+  ["mazzo tematico", "theme deck"],
+  ["mazzo campione", "champion deck"],
+  ["mini lattina", "mini tin"],
+  ["set completo", "complete sets"],
+  ["ordini del capo", "boss s orders"],
+  ["ricerca accademica", "professor s research"],
+  ["caramella rara", "rare candy"],
+  ["mega ball", "great ball"],
+  // Popular Pokémon IT -> EN set aliases (instant fallback before/alongside expIt)
+  ["evoluzioni prismatiche", "prismatic evolutions"],
+  ["scintille folgoranti", "surging sparks"],
+  ["crepuscolo mascherato", "twilight masquerade"],
+  ["evoluzioni a paldea", "paldea evolved"],
+  ["voltaggio sfolgorante", "vivid voltage"],
+  ["lucentezza siderale", "astral radiance"],
+  ["legami inossidabili", "unbroken bonds"],
+  ["ossidiana infuocata", "obsidian flames"],
+  ["rivali predestinati", "destined rivals"],
+  ["scarlatto e violetto", "scarlet violet"],
+  ["equilibrio perfetto", "perfect order"],
+  ["paradosso temporale", "paradox rift"],
+  ["destini splendenti", "shining fates"],
+  ["tempesta argentata", "silver tempest"],
+  ["gioco di squadra", "team up"],
+  ["destini di paldea", "paldean fates"],
+  ["evoluzioni eteree", "evolving skies"],
+  ["destino sfuggente", "hidden fates"],
+  ["segreto fiabesco", "shrouded fable"],
+  ["avventure insieme", "journey together"],
+  ["sintonia mentale", "unified minds"],
+  ["forze temporali", "temporal forces"],
+  ["30 anniversario", "30th celebration"],
+  ["fragore ribelle", "rebel clash"],
+  ["origine perduta", "lost origin"],
+  ["corona astrale", "stellar crown"],
+  ["astri lucenti", "brilliant stars"],
+  ["colpo fusione", "fusion strike"],
+  ["regno glaciale", "chilling reign"],
+  ["stili di lotta", "battle styles"],
+  ["fiamme oscure", "darkness ablaze"],
+  ["spada e scudo", "sword shield"],
+  ["ascesa eroica", "ascended heroes"],
+  ["caos nascente", "chaos rising"],
+  ["fulmine nero", "black bolt"],
+  ["fuoco bianco", "white flare"],
+  ["zenit regale", "crown zenith"],
+  ["sole e luna", "sun moon"],
+  ["fuoriclasse", "elite trainer box"],
+  ["buio pesto", "pitch black"],
+  ["gran festa", "celebrations"],
+  ["set base", "base set"],
+  // Single-word product / language / TCG terms
+  ["promozionali", "promo"],
+  ["promozionale", "promo"],
+  ["raccoglitore", "binder"],
+  ["minilattina", "mini tin"],
+  ["calendario", "calendar"],
+  ["collezioni", "collection"],
+  ["collezione", "collection"],
+  ["confezioni", "bundle"],
+  ["confezione", "bundle"],
+  ["giapponese", "japanese"],
+  ["pacchetti", "booster"],
+  ["pacchetto", "booster"],
+  ["valigetta", "chest"],
+  ["italiano", "italian"],
+  ["italiana", "italian"],
+  ["spagnolo", "spanish"],
+  ["spagnola", "spanish"],
+  ["francese", "french"],
+  ["tedesco", "german"],
+  ["tedesca", "german"],
+  ["coreano", "korean"],
+  ["coreana", "korean"],
+  ["inglese", "english"],
+  ["bustine", "booster"],
+  ["bustina", "booster"],
+  ["lattine", "tin"],
+  ["lattina", "tin"],
+  ["scatola", "box"],
+  ["energia", "energy"],
+  ["monete", "coin"],
+  ["moneta", "coin"],
+  ["cinese", "chinese"],
+  ["buste", "booster"],
+  ["busta", "booster"],
+  ["mazzi", "deck"],
+  ["mazzo", "deck"],
+  ["lotti", "lot"],
+  ["lotto", "lot"],
+  ["etb", "elite trainer box"],
+  ["upc", "ultra premium collection"],
+  ["sir", "special illustration rare"],
+  ["sar", "special illustration rare"],
+  ["fa", "full art"],
+  ["aa", "alternate art"],
+  ["alt art", "alternate art"]
+].sort((a, b) => b[0].length - a[0].length);
+var IT_EN_RES = IT_EN_PHRASES.map(([it, en]) => [
+  new RegExp(`\\b${it.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"),
+  en
+]);
+var MIXED_SET = "Promos and special products";
+var setOf = (row, cat) => {
+  const x = cat && cat.exp && cat.exp[row[2]] || "";
+  return x === MIXED_SET ? "" : x;
+};
+
+// src/core/grades.js
+var COMPANIES = [
+  ["PSA", /\bpsa/i],
+  ["BGS", /\b(?:bgs|bsg|b[ae]c+ket+)/i],
+  ["CGC", /\bcgc/i],
+  ["SGC", /\bsgc/i],
+  ["TAG", /\btag(?=\s*(?:grading|10|[1-9]\b))/i],
+  ["ACE", /\bace(?=\s*(?:grading|10|[1-9]\b))/i],
+  ["GRAAD", /\bgra+d\b(?!\s*(?:card|company))|\bgraad/i],
+  ["AiGrading", /\bai[\s.]?gra(?:d|iding)(?:ing|ed)?/i],
+  ["Bazaverse", /\bbazaverse/i],
+  ["AOG", /\baog/i],
+  ["RPA", /\brpa\b/i],
+  ["CCC", /\bccc\b/i],
+  ["PCA", /\bpca\b/i],
+  ["GCA", /\bgca\b/i],
+  ["UCG", /\bucg\b/i],
+  ["CGS", /\bcgs\b/i],
+  ["ARS", /\bars\b(?=\s*\d)/i],
+  ["AP Grading", /\bap grading/i]
+];
+var GRADERS = COMPANIES.map((x) => x[0]);
+var GRADE = /(?<![\d#€$.,/])(10|[1-9](?:[.,]5)?)(?:[.,]0)?(?![\d]|[.,]\d|\s*[€$%]|st\b|nd\b|rd\b|th\b|\s*x\b)/i;
+var HOPE = /\b(?:potential|possible|potenziale|possibile|candidate|candidata|ready|worthy|contender)\b/i;
+function readGrade(text) {
+  const s = String(text || "").replace(/\s+/g, " ");
+  let best = null;
+  for (const [co, re] of COMPANIES) {
+    const m2 = re.exec(s);
+    if (m2 && (!best || m2.index < best.at)) best = { co, at: m2.index, end: m2.index + m2[0].length };
+  }
+  if (!best || HOPE.test(s)) return null;
+  const after = s.slice(best.end, best.end + 40), near = s.slice(0, best.at).slice(-14);
+  const m = GRADE.exec(after) || /(?:^|[^\d#€$.,/])(10|[1-9](?:[.,]5)?)(?:[.,]0)?\s*[-:|[(]?\s*$/.exec(near);
+  if (!m) return null;
+  let grade = m[1].replace(",", ".");
+  if (grade === "10") {
+    if (best.co === "BGS" && /black\s*label/i.test(s)) grade = "10 Black Label";
+    else if (best.co === "CGC" && /pristine/i.test(s)) grade = "10 Pristine";
+  }
+  return best.co === "CCC" && grade === "1" ? null : { co: best.co, grade };
+}
+var gradeWorth = (g) => parseFloat(g) + (/Black|Pristine/.test(g) ? 0.1 : 0);
+
+// src/core/browse.js
+var rowPrice = (r) => r && (r[4] || r[6] || r[5]) || 0;
+var isBoosterBox = (r) => /\b(?:booster box|display)\b/i.test(r[1]) && !/\bcase\b|\bboxes\b|\d+x? booster box/i.test(r[1]);
+var setsOf = /* @__PURE__ */ new WeakMap();
+function allSets(cat) {
+  if (!cat || !Array.isArray(cat.rows)) return /* @__PURE__ */ new Map();
+  if (setsOf.has(cat)) return setsOf.get(cat);
+  const langs = inferExpLangs(cat), by = /* @__PURE__ */ new Map(), at = (k, id) => cat[k] && cat[k][id] || "";
+  for (const r of cat.rows) {
+    const id = String(r[2] ?? 0), name = at("exp", id);
+    if (!name || name === MIXED_SET) continue;
+    let s = by.get(id);
+    if (!s) by.set(id, s = { id, name, nameIt: at("expIt", id), code: at("expCode", id), lang: langs[id] || "EU", cards: [], sealed: [] });
+    (r[3] ? s.sealed : s.cards).push(r);
+  }
+  for (const s of by.values()) {
+    const ids = (s.cards.length ? s.cards : s.sealed).map((r) => +r[0]).sort((a, b) => a - b);
+    s.age = ids[ids.length >> 1];
+    s.box = s.sealed.filter(isBoosterBox).sort((a, b) => a[1].length - b[1].length)[0] || null;
+  }
+  const out = new Map([...by.values()].sort((a, b) => b.age - a.age).map((s) => [s.id, s]));
+  setsOf.set(cat, out);
+  return out;
+}
+var likeOf = /* @__PURE__ */ new WeakMap();
+var said = (r) => String(r[1]).toLowerCase();
+var plain = (s) => s.replace(/\s*\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+var boxKey = (r) => `box|${plain(said(r)).replace(/\b(?:case|display)\b/g, " ").replace(/\s+/g, " ").trim()}`;
+var codeIn = (s) => (s.match(/\(([a-z]{1,5}\d{0,3}-\d{2,3}[a-z]?)\b/) || [])[1] || "";
+var nameKey = (r) => {
+  const s = said(r);
+  return `${plain(s.replace(/\[[^\]]*\]/g, " "))}|${codeIn(s)}`;
+};
+var cardKey = (r) => `${nameKey(r)}|${(said(r).match(/\[([^\]]*)\]/) || [])[1] || ""}`;
+function pictureFor(row, cat) {
+  if (!row) return null;
+  if (row[7]) return { code: row[7], id: row[0], alike: false };
+  const near = cat && cat.like && cat.like[row[0]];
+  if (near) return { code: near, id: row[0], alike: true };
+  const r = standIn(row, cat);
+  return r ? { code: r[7], id: r[0], alike: true } : null;
+}
+function standIn(row, cat) {
+  if (!row || row[7] || !cat || !Array.isArray(cat.rows)) return null;
+  let by = likeOf.get(cat);
+  if (!by) {
+    by = /* @__PURE__ */ new Map();
+    const put = (k, r) => {
+      const a = by.get(k);
+      if (a) a.push(r);
+      else by.set(k, [r]);
+    };
+    for (const r of cat.rows) if (r[7]) {
+      if (r[3]) put(boxKey(r), r);
+      else {
+        put(cardKey(r), r);
+        put(nameKey(r), r);
+      }
+    }
+    likeOf.set(cat, by);
+  }
+  const set = setOf(row, cat), price = rowPrice(row);
+  const far = (r) => {
+    const p = rowPrice(r);
+    return (r[2] === row[2] ? 0 : set && setOf(r, cat) === set ? 1 : 3) + (p && price ? Math.min(3, Math.abs(Math.log(p / price))) : 2);
+  };
+  const best = (rows2) => (rows2 || []).reduce((a, r) => {
+    const d = far(r);
+    return !a || d < a.d ? { r, d } : a;
+  }, null);
+  if (!row[3]) return (best(by.get(cardKey(row))) || best(by.get(nameKey(row))) || {}).r || null;
+  const same = best(by.get(boxKey(row)));
+  if (same) return same.r;
+  if (!set) return null;
+  const sets = allSets(cat), own = sets.get(String(row[2])), near = [own, ...[...sets.values()].filter((s) => s !== own && s.name === set)].filter(Boolean);
+  const boxes = near.flatMap((s) => [s.box, ...s.sealed]).filter((r) => r && r[7]);
+  return boxes[0] || null;
 }
 
 // robot/enrich.js
 import zlib from "node:zlib";
 
 // robot/sets.js
-var plain = (s) => decodeHtml(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019'`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-var cardBase = (n) => plain(decodeHtml(n).replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\bLv\.\s*\w+/gi, " "));
-var refBase = (n) => plain(decodeHtml(n).replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\s+-\s+\S*\d\S*(?:\/\S+)?\s*$/, " "));
+var plain2 = (s) => decodeHtml(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019'`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+var cardBase = (n) => plain2(decodeHtml(n).replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\bLv\.\s*\w+/gi, " "));
+var refBase = (n) => plain2(decodeHtml(n).replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\s+-\s+\S*\d\S*(?:\/\S+)?\s*$/, " "));
 var cardTraits = (n) => {
   const m = decodeHtml(n).match(/\[([^\]]+)\]\s*$/);
-  return m ? m[1].split("|").map(plain).filter(Boolean) : [];
+  return m ? m[1].split("|").map(plain2).filter(Boolean) : [];
 };
-var refTraits = (ext) => ext.filter((e) => /^Attack/.test(e.name)).map((e) => plain(String(e.value).replace(/<[\s\S]*$/, "").replace(/\[[^\]]*\]/g, " ").replace(/\([^)]*\)/g, " "))).filter(Boolean);
+var refTraits = (ext) => ext.filter((e) => /^Attack/.test(e.name)).map((e) => plain2(String(e.value).replace(/<[\s\S]*$/, "").replace(/\[[^\]]*\]/g, " ").replace(/\([^)]*\)/g, " "))).filter(Boolean);
 var PATTERN_RE = /\b(?:pattern|reverse|stamped|staff|prerelease|pre-release|jumbo|cosmos|metal card)\b/i;
 var cleanGroupName = (name) => decodeHtml(name).replace(/^[A-Za-z0-9.-]{1,10}:\s*/, "").replace(/^(?:SM|XY|BW)\s+-\s+/, "").trim();
 function buildRefs(groups, byGroup, { cat, lang: lang2 = "EU" }) {
@@ -2819,17 +3193,17 @@ function identifySets(rows2, { exp, expLang = {}, expCode = {}, expTotal = {}, r
   const isAsianPage = (e) => ["JP", "NON_EN", "ZH"].includes(info.get(e.id).said) || info.get(e.id).said && westRefs.has(refId(e));
   const asianPages = order.filter((e) => e.singles && isAsianPage(e));
   const asianRefs = new Set(asianPages.map(refId).filter((x) => x != null));
-  const asianNames = new Set(asianPages.map((e) => plain(info.get(e.id).own)).filter(Boolean));
+  const asianNames = new Set(asianPages.map((e) => plain2(info.get(e.id).own)).filter(Boolean));
   const mastersOnly = (e) => game === "dragonball" && !e.fusion;
   const jpTaken = /* @__PURE__ */ new Set();
   for (const e of order) {
     const m = match.get(e.id);
-    const { own, said } = info.get(e.id);
+    const { own, said: said2 } = info.get(e.id);
     const old = exp[e.id] || "";
     let lang2 = "";
     if (game === "pokemon") {
       if (west.has(+e.id)) lang2 = "EU";
-      else if (said && said !== "MIXED" && said !== "ALL") lang2 = said;
+      else if (said2 && said2 !== "MIXED" && said2 !== "ALL") lang2 = said2;
       else if (expLang[e.id]) lang2 = expLang[e.id];
       else if (e.id < 3e3) lang2 = "EU";
       else if (m && m.ref.lang === "JP") lang2 = jpTaken.has(m.ref.id) ? "NON_EN" : "JP";
@@ -2838,14 +3212,14 @@ function identifySets(rows2, { exp, expLang = {}, expCode = {}, expTotal = {}, r
       else lang2 = e.sealed.some((n) => WEST_SEALED.test(n)) ? "EU" : "NON_EN";
       if (m && m.ref.lang === "JP" && lang2 === "JP") jpTaken.add(m.ref.id);
     } else if (["onepiece", "dragonball"].includes(game)) {
-      const twin = asianRefs.has(refId(e)) || own && asianNames.has(plain(own));
-      if (said && said !== "MIXED" && said !== "ALL") lang2 = said;
+      const twin = asianRefs.has(refId(e)) || own && asianNames.has(plain2(own));
+      if (said2 && said2 !== "MIXED" && said2 !== "ALL") lang2 = said2;
       else if (mastersOnly(e)) lang2 = "EU";
       else if (isAsianPage(e)) lang2 = "NON_EN";
-      else lang2 = twin && !said ? "EU" : "ALL";
+      else lang2 = twin && !said2 ? "EU" : "ALL";
     } else {
-      const unsure = said || game === "yugioh" && !m && e.singles;
-      lang2 = said && !["MIXED", "ALL"].includes(said) ? said : unsure ? "ALL" : "EU";
+      const unsure = said2 || game === "yugioh" && !m && e.singles;
+      lang2 = said2 && !["MIXED", "ALL"].includes(said2) ? said2 : unsure ? "ALL" : "EU";
     }
     expLang[e.id] = lang2;
     if (!west.has(+e.id)) {
@@ -2955,6 +3329,225 @@ function numberSingles(rows2, match, { coded = false, pair = true, skip = () => 
     }
   }
   return done;
+}
+
+// robot/boxes.js
+import { gunzipSync } from "node:zlib";
+var HEADERS = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)", Accept: "application/json" };
+var ASIA = /* @__PURE__ */ new Set(["JP", "NON_EN", "ZH", "KO", "ID", "TH"]);
+var EMPTY = /* @__PURE__ */ new Set(["the", "of", "and", "a", "an", "for", "in", "to", "tcg", "ccg", "game", "card", "trading", "pokemon", "yugioh", "lorcana", "disney", "riftbound", "sealed", "set", "series", "edition", "version", "ver", "english", "with", "x", "v", "eu", "us", "exclusive", "american", "north", "worldwide"]);
+var LANG_WORD = /\b(?:japanese|chinese|korean|thai|indonesian|french|german|italian|spanish|portuguese|simplified|traditional|non-?english|version française|asia region legal|ocg|mdm|slim|jumbo)\b/gi;
+var NUMBERS = Object.fromEntries("one two three four five six seven eight nine ten".split(" ").map((w, i) => [w, String(i + 1)]).concat("first second third fourth fifth sixth seventh eighth ninth tenth".split(" ").map((w, i) => [w, String(i + 1)])).concat("1st 2nd 3rd 4th 5th 6th 7th 8th 9th 10th".split(" ").map((w, i) => [w, String(i + 1)])));
+var MINOR = /* @__PURE__ */ new Set(["xy", "sm", "swsh", "bw", "high", "class", "checklane", "retail", "hobby", "promo", "unlimited", "draft", "play", "display", "edition", "international", "lv", "empty", "red", "blue", "green", "yellow", "purple", "black", "white"]);
+var SHAPE = /* @__PURE__ */ new Set(["box", "pack", "kit", "collection", "deck", "tin", "blister", "bundle", "booster"]);
+var APART = /* @__PURE__ */ new Set(["coin", "coins", "binder", "sleeves", "album", "portfolio", "dice", "playmat", "pin", "figure", "poster", "marker", "case"]);
+var KIND = /* @__PURE__ */ new Set(["collector", "theme", "jumpstart", "setbooster", "play", "draft", "sleeved", "case", "commander", "gift", "topper"]);
+var SIZES = [
+  [/\bcase\s*\(\s*\d+\s*x?\s*(?:sleeved )?booster box(?:es)?\s*\)/g, "booster box case"],
+  [/\(\s*\d+\s*x?\s*(?:booster box(?:es)?|boosters?|packs?)\s*\)/g, " "],
+  [/\b\d+ (booster box|sleeved booster|booster) case\b/g, "$1 case"],
+  [/\(wave \d[^)]*\)/g, " "],
+  [/\bbooster box (?=booster box case)/g, ""]
+];
+function boxWords(name) {
+  let s = decodeHtml(name).replace(/\(\s*[A-Z]{2,4}-20\d\d\s*\)/g, " ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\[[^\]]*(?:edition|unlimited|english|fusion world)[^\]]*\]/g, " ").replace(LANG_WORD, " ").replace(/['\u2018\u2019\u00b4`]/g, "").replace(/\bone piece(?: card game)?\b|\bdragon ball super\b|\bmagic:? the gathering\b|\byu-?gi-?oh\b/g, " ").replace(/\bpre-?release\b/g, "prerelease").replace(/\bsingle[- ]pack\b/g, "1 pack").replace(/\bset boosters?\b/g, "setbooster booster").replace(/\belite trainer box\b/g, "etb").replace(/\bfat pack(?: bundle)?\b/g, "fatpack").replace(/\bbooster (?:packs? box|packs? display|display box|display)\b/g, "booster box").replace(/\bbooster packs?\b/g, "booster");
+  for (const [re, to] of SIZES) s = s.replace(re, to);
+  return [...new Set(s.replace(/\b(?:volume|vol)\s*\.?\s*0*(\d+)\b/g, "vol$1").replace(/\b(op|eb|st|bt|fb|fs|sv|prb|sb|tb|gc|dp)[- ]0*(\d{1,3})\b/g, "$1$2").split(/[^a-z0-9]+/).map((w) => NUMBERS[w] || w.replace(/^0+(?=\d)/, "")).map((w) => w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w).filter((w) => w && !EMPTY.has(w)))];
+}
+var isNum = (w) => /^\d+$/.test(w);
+var isCode = (w) => /^[a-z]{1,4}\d+[a-z]?$/.test(w) && !/^vol\d/.test(w);
+var plain3 = (s) => decodeHtml(s).replace(LANG_WORD, " ").replace(/\(\s*\)|\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim().replace(/\bbooster$/i, "booster pack");
+function usBoxes(groups, byGroup) {
+  const out = [];
+  for (const g of groups) for (const c of byGroup.get(g.groupId) || []) {
+    if (!c.productId || !c.imageUrl || c.imageCount === 0) continue;
+    if ((c.extendedData || []).some((e) => e.name === "Number" || e.name === "Rarity" && e.value !== "None")) continue;
+    const name = decodeHtml(c.name || c.cleanName || "");
+    if (/^code card\b/i.test(name)) continue;
+    const aside = new Set(boxWords((name.match(/\[[^\]]*\]/g) || []).join(" "))), words = boxWords(name);
+    out.push({ id: +c.productId, name, words, aside, group: new Set(boxWords(g.name)) });
+  }
+  const by = /* @__PURE__ */ new Map();
+  out.forEach((b, i) => {
+    for (const w of b.words) {
+      const a = by.get(w);
+      if (a) a.push(i);
+      else by.set(w, [i]);
+    }
+  });
+  return { boxes: out, by };
+}
+function sameBox(name, set, list2) {
+  const mine = boxWords(name), have = new Set(mine), setWords = new Set(boxWords(set || ""));
+  let few = null;
+  for (const w of mine) {
+    if (isNum(w)) continue;
+    const a = list2.by.get(w);
+    if (a && (!few || a.length < few.length)) few = a;
+  }
+  let best = null, sure = true;
+  for (const i of few || []) {
+    const b = list2.boxes[i], theirs = new Set(b.words);
+    let cost = 0;
+    let extra = mine.filter((w) => !theirs.has(w)), lacks = b.words.filter((w) => !have.has(w));
+    extra = extra.filter((w) => {
+      const j = w.length < 6 || /\d/.test(w) ? -1 : lacks.findIndex((x) => x.length > 5 && !/\d/.test(x) && damerau1(w, x));
+      if (j < 0) return true;
+      lacks.splice(j, 1);
+      cost += 0.3;
+      return false;
+    });
+    if (extra.some((w) => isNum(w) || isCode(w)) && lacks.some((w) => (isNum(w) || isCode(w)) && !b.aside.has(w))) continue;
+    const starter = have.has("starter") && theirs.has("starter");
+    const boxOf = !theirs.has("box") && !theirs.has("display") && (have.has("deck") || have.has("pack"));
+    const costOfExtra = (w) => w === "box" && boxOf ? 2.5 : isNum(w) ? w === "1" ? 1 : b.group.has(w) ? 0.5 : 99 : isCode(w) ? 0.5 : SHAPE.has(w) || w === "empty" ? 0.7 : b.group.has(w) && !KIND.has(w) ? 0.5 : 99;
+    const costOfLack = (w) => b.aside.has(w) ? 0.6 : isNum(w) ? starter ? 0.5 : 99 : isCode(w) ? 0.5 : MINOR.has(w) ? 0.4 : SHAPE.has(w) ? 0.7 : setWords.has(w) && !KIND.has(w) ? 0.5 : 99;
+    for (const w of extra) cost += costOfExtra(w);
+    for (const w of lacks) cost += costOfLack(w);
+    if (cost > 3 || !compatibleSealed(plain3(name), plain3(b.name))) continue;
+    if (/\bset of\b/i.test(b.name)) cost += 0.5;
+    if (!best || cost < best.cost) {
+      best = { id: b.id, name: b.name, cost, words: b.words.join() };
+      sure = true;
+    } else if (cost === best.cost && b.words.join() !== best.words) sure = false;
+  }
+  return best && { id: best.id, name: best.name, sure: sure && best.cost < 2.2 };
+}
+async function mtgjsonBoxes({ get: get2 = fetch } = {}) {
+  const r = await get2("https://mtgjson.com/api/v5/SetList.json.gz", { headers: HEADERS, signal: AbortSignal.timeout(6e4) });
+  if (!r.ok) throw new Error(`${r.status} from MTGJSON`);
+  const out = {};
+  for (const s of JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer()))).data || []) for (const b of s.sealedProduct || []) {
+    const x = b.identifiers || {};
+    if (x.mcmId && x.tcgplayerProductId) out[x.mcmId] = +x.tcgplayerProductId;
+  }
+  return out;
+}
+function findBoxes(cat, { west, asia = null, known = {} }) {
+  const byId = new Map([...west.boxes, ...asia ? asia.boxes : []].map((b) => [b.id, b]));
+  const how = (w) => (west.by.get(w) || []).length + (asia && asia.by.get(w) || []).length;
+  const related = (r, code) => {
+    const b = byId.get(+code.slice(2));
+    if (!b) return 0;
+    const all = boxWords(r[1]), own = all.filter((w) => !/\d/.test(w) && !SHAPE.has(w) && !KIND.has(w) && !MINOR.has(w)).sort((x, y) => how(x) - how(y));
+    const there = (w) => b.words.some((x) => x === w || x.length > 5 && damerau1(x, w));
+    if (!own.length || b.group.has(own[0]) || there(own[0])) return 2;
+    if (all.some((w) => APART.has(w) && !b.words.includes(w)) || b.words.some((w) => APART.has(w) && !all.includes(w))) return 0;
+    const words = own.filter((w) => w !== "base" && w !== "set");
+    return words.filter(there).length * 2 >= words.length && words.some(there) || b.words.some((w) => /\d/.test(w)) && b.words.every((w) => all.includes(w)) ? 1 : 0;
+  };
+  const like = cat.like || (cat.like = {}), langs = inferExpLangs(cat), n = { own: 0, like: 0, corrected: 0, weak: {} };
+  for (const r of cat.rows) {
+    if (r[3] !== 1) continue;
+    const set = cat.exp && cat.exp[r[2]] || "", lang2 = detectRowLang(["", r[1], r[2], 1], set, langs[String(r[2])] || "");
+    const before = r[7] || "", abroad = lang2 !== "EU" && lang2 !== "EN", list2 = ASIA.has(lang2) && asia ? asia : west;
+    const hit = byId.has(known[r[0]]) ? { id: known[r[0]], sure: true } : sameBox(r[1], set, list2);
+    const exact = hit && hit.sure && (list2 === asia ? lang2 === "JP" || lang2 === "NON_EN" : !abroad);
+    if (exact) {
+      r[7] = `3:${hit.id}`;
+      n.own++;
+      if (before && before !== r[7]) n.corrected++;
+      continue;
+    }
+    if (before && !/^3:/.test(before)) {
+      n.own++;
+      continue;
+    }
+    const near = hit ? `3:${hit.id}` : before;
+    r[7] = "";
+    const fit = !near ? 0 : hit ? 2 : related(r, near);
+    if (fit === 2) {
+      like[r[0]] = near;
+      n.like++;
+    } else if (fit) n.weak[r[0]] = near;
+  }
+  return n;
+}
+var typeOf = (r) => {
+  const s = boxWords(r[1]), has = (w) => s.includes(w);
+  if (has("etb")) return "etb";
+  if (has("case")) return "case";
+  if (has("tin")) return "tin";
+  if (has("blister")) return "blister";
+  if (has("deck")) return "deck";
+  if (has("booster") && has("box")) return "box";
+  if (has("bundle")) return "bundle";
+  if (has("booster")) return "booster";
+  return has("box") || has("collection") ? "gift" : "other";
+};
+var INSTEAD = { box: ["box", "etb", "bundle", "booster"], case: ["case", "box", "etb", "booster"], booster: ["booster", "blister", "box"], etb: ["etb", "box", "gift"], bundle: ["bundle", "box", "booster"], blister: ["blister", "booster"], gift: ["gift", "etb", "box"], tin: ["tin"], deck: ["deck"], other: [] };
+function twinSets(cat, langs = inferExpLangs(cat)) {
+  const cards = /* @__PURE__ */ new Map(), holds = /* @__PURE__ */ new Map();
+  for (const r of cat.rows) {
+    if (r[3] !== 0 || !/\[/.test(r[1])) continue;
+    const key = String(r[1]).toLowerCase().replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim(), e = String(r[2]);
+    if (!cards.has(e)) cards.set(e, /* @__PURE__ */ new Set());
+    if (!cards.get(e).has(key)) {
+      cards.get(e).add(key);
+      if (holds.has(key)) holds.get(key).push(e);
+      else holds.set(key, [e]);
+    }
+  }
+  const out = /* @__PURE__ */ new Map();
+  for (const [e, mine] of cards) {
+    if (mine.size < 12) continue;
+    const n = /* @__PURE__ */ new Map();
+    for (const k of mine) for (const x of holds.get(k)) if (x !== e) n.set(x, (n.get(x) || 0) + 1);
+    out.set(e, [...n].filter(([, c]) => c >= 8 && c / mine.size >= 0.25).map(([x, c]) => ({ e: x, share: c / mine.size, both: c / (mine.size + cards.get(x).size - c), lang: langs[x] || "EU" })).sort((a, b) => b.share + b.both - a.share - a.both).slice(0, 6));
+  }
+  return out;
+}
+function likeBoxes(cat, weak = {}) {
+  const like = cat.like || (cat.like = {}), langs = inferExpLangs(cat), sealed = cat.rows.filter((r) => r[3] === 1);
+  const langOf = (r) => detectRowLang(["", r[1], r[2], 1], cat.exp && cat.exp[r[2]] || "", langs[String(r[2])] || "");
+  const bySet = /* @__PURE__ */ new Map(), family = /* @__PURE__ */ new Map(), line = /* @__PURE__ */ new Map(), named = /* @__PURE__ */ new Map();
+  const push = (m, k, r) => {
+    if (!k) return;
+    const a = m.get(k);
+    if (a) a.push(r);
+    else m.set(k, [r]);
+  };
+  const kin = (r) => {
+    const w = boxWords(r[1]).filter((x) => !/\d/.test(x));
+    return w.some((x) => !SHAPE.has(x) && !KIND.has(x) && !MINOR.has(x)) ? `${typeOf(r)}|${w.sort().join(" ")}` : "";
+  };
+  const lineOf = (r) => {
+    const t2 = typeOf(r), m = /^(.{6,}?):/.exec(decodeHtml(r[1]));
+    return m && (t2 === "tin" || t2 === "blister") ? `${t2}|${boxWords(m[1]).filter((x) => !/^\d+$/.test(x)).sort().join(" ")}` : "";
+  };
+  for (const r of sealed) {
+    push(bySet, String(r[2]), r);
+    if (r[7]) {
+      push(family, kin(r), r);
+      push(line, lineOf(r), r);
+    }
+  }
+  const twins = twinSets(cat, langs);
+  for (const e of twins.keys()) push(named, `${cat.exp && cat.exp[e] || ""}|${ASIA.has(langs[e])}`, e);
+  const nearest = (rows2, r) => rows2 && rows2.reduce((a, x) => !a || Math.abs(x[0] - r[0]) < Math.abs(a[0] - r[0]) ? x : a, null);
+  let n = 0;
+  for (const r of sealed) {
+    if (r[7]) delete like[r[0]];
+    if (r[7] || like[r[0]]) continue;
+    let hit = nearest(family.get(kin(r)), r);
+    if (!hit) {
+      const e = String(r[2]), home = twins.has(e) ? e : (cat.exp && cat.exp[e] && named.get(`${cat.exp[e]}|${ASIA.has(langOf(r))}`) || [])[0];
+      const mine = ASIA.has(langOf(r)), types = INSTEAD[typeOf(r)];
+      const from = (set, type) => {
+        const same = (bySet.get(set) || []).filter((x) => x[7] && typeOf(x) === type);
+        return same.find((x) => ASIA.has(langOf(x)) === mine) || same[0];
+      };
+      for (const set of setOf(r, cat) ? /* @__PURE__ */ new Set([e, home]) : []) for (const type of types) hit = hit || set && from(set, type);
+      for (const type of types) for (const s of home && twins.get(home) || []) hit = hit || from(s.e, type);
+    }
+    if (!hit) hit = nearest(line.get(lineOf(r)), r);
+    const code = hit ? hit[7] : weak[r[0]] && !(setOf(r, cat) && (bySet.get(String(r[2])) || []).some((x) => x[7])) ? weak[r[0]] : "";
+    if (code) {
+      like[r[0]] = code;
+      n++;
+    }
+  }
+  return n;
 }
 
 // robot/enrich.js
@@ -3088,6 +3681,19 @@ async function usCards(game, { tcgcsvBase, getJson: getJson2 }) {
     }
   }
   return out;
+}
+async function boxLists(game, { tcgcsvBase, getJson: getJson2 }) {
+  const load = async (lang2) => {
+    const groups = [], byGroup = /* @__PURE__ */ new Map();
+    for (const [cat, l] of REF_CATS[game] || []) {
+      if (l !== lang2) continue;
+      const x = await fetchTcgcsvCategory(tcgcsvBase, cat, getJson2);
+      groups.push(...x.groups);
+      for (const [k, v] of x.byGroup) byGroup.set(k, v);
+    }
+    return groups.length ? usBoxes(groups, byGroup) : null;
+  };
+  return { west: await load("EU"), asia: await load("JP") };
 }
 async function completeCatalog(game, rows2, exp, { tcgcsvBase, getJson: getJson2, log: log2, expLang, expCode, expTotal, west, last = true }) {
   try {
@@ -3432,10 +4038,10 @@ async function enrichOnePieceCatalog(rows2, exp, { tcgcsvBase, getJson: getJson2
       fetch("https://optcgapi.com/api/allPromos/", { signal: AbortSignal.timeout(2e4) })
     ]);
     if (setsRes.ok && c1Res.ok && c2Res.ok && c3Res.ok) {
-      const allSets = await setsRes.json();
+      const allSets2 = await setsRes.json();
       const setCodeByName = /* @__PURE__ */ new Map();
       const knownSetCodes = /* @__PURE__ */ new Set();
-      for (const s of allSets) {
+      for (const s of allSets2) {
         if (!s.set_id || !s.set_name) continue;
         const sc = s.set_id.replace(/[^A-Z0-9]/gi, "").toUpperCase();
         setCodeByName.set(norm(s.set_name), sc);
@@ -3813,14 +4419,14 @@ import path from "node:path";
 import readline from "node:readline";
 import { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
-var HEADERS = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)", Accept: "application/json" };
-var plain2 = (s) => String(s).replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
+var HEADERS2 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)", Accept: "application/json" };
+var plain4 = (s) => String(s).replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
 var codeOf = (s) => (String(s).match(/\(([A-Z]{1,5}\d{0,3}-\d{2,3}[A-Z]?)\b/i) || [])[1] || "";
 function fits(row, us) {
   if (!us || !us.seen) return false;
   const code = codeOf(row[1]);
   if (code && us.number && us.number.toUpperCase() !== code.toUpperCase()) return false;
-  return Math.max(coverage(plain2(row[1]), us.name), coverage(plain2(us.name), row[1])) >= 0.5;
+  return Math.max(coverage(plain4(row[1]), us.name), coverage(plain4(us.name), row[1])) >= 0.5;
 }
 function dropEmpty(rows2, usList) {
   let n = 0;
@@ -3849,7 +4455,7 @@ function fillPictures(rows2, links, usList) {
 }
 async function scryfallLinks(usList, { get: get2 = fetch } = {}) {
   const load = async (url, ms) => {
-    const r = await get2(url, { headers: HEADERS, signal: AbortSignal.timeout(ms) });
+    const r = await get2(url, { headers: HEADERS2, signal: AbortSignal.timeout(ms) });
     if (!r.ok) throw new Error(`${r.status} for ${url}`);
     return r;
   };
@@ -3874,228 +4480,30 @@ function readLinks(hist) {
     return {};
   }
 }
-function learnLinks(hist, cards, catalogs) {
-  const links = readLinks(hist), empty = /* @__PURE__ */ new Set();
+function learnLinks(hist, cards, catalogs, { pics = /* @__PURE__ */ new Map(), usLists = /* @__PURE__ */ new Map() } = {}) {
+  const links = readLinks(hist), empty = /* @__PURE__ */ new Map();
   let n = 0;
-  for (const cat of catalogs.values()) for (const r of cat.rows) if (!r[7]) empty.add(+r[0]);
-  for (const [, , ids, us] of cards || []) {
-    if (!us) continue;
-    for (const id of ids || []) if (links[id] !== us && (links[id] || empty.has(+id))) {
-      links[id] = us;
-      n++;
+  for (const [game, cat] of catalogs) {
+    const langs = inferExpLangs(cat);
+    for (const r of cat.rows) if (!r[7]) empty.set(+r[0], { r, us: usLists.get(game), lang: r[3] ? detectRowLang(["", r[1], r[2], 1], cat.exp && cat.exp[r[2]] || "", langs[String(r[2])] || "") : "" });
+  }
+  for (const [ct, , ids, us] of cards || []) {
+    const pic = pics.get(ct), boxLangs = new Set((ids || []).map((id) => (empty.get(+id) || {}).lang).filter(Boolean));
+    for (const id of ids || []) {
+      const at = empty.get(+id), had = links[id];
+      if (!had && !at) continue;
+      const own = pic && at && boxLangs.size < 2 && Math.max(coverage(plain4(at.r[1]), pic[1]), coverage(plain4(pic[1]), at.r[1])) >= 0.5 ? pic[0] : "";
+      const useful = us && (!at || !at.us || fits(at.r, at.us.get(us)));
+      const want = useful ? us : own || (typeof had === "string" ? had : us) || had;
+      if (want && want !== had) {
+        links[id] = want;
+        n++;
+      }
     }
   }
   if (n) fs.writeFileSync(fileOf(hist), JSON.stringify(links));
   return n;
 }
-
-// src/core/catalog.js
-var LANG_LABEL_RES = [
-  ["ZH", /\bchinese\b(?!\s+new\s+year)|\bs-ch\b|\bt-ch\b/i],
-  ["KO", /\bkorean\b/i],
-  ["JP", /\bjapanese\b|\bjapan\b|\basia\s+region\s+lega?l?\b|\bjp\b|\bjpn\b/i],
-  ["TH", /\bthai\b|\bthailand\b/i],
-  ["ID", /\bindonesian\b|\bid\/th\b/i],
-  ["FR", /\bfrench(?:\s+exclusive|\s+edition)?\b|\(fr\)/i],
-  ["DE", /\bgerman(?:\s+exclusive|\s+edition)?\b|\(de\)/i],
-  ["IT", /\bitalian(?:\s+exclusive|\s+edition)?\b|\(it\)/i],
-  ["ES", /\bspanish(?:\s+exclusive|\s+edition)?\b|\(es\)/i],
-  ["PT", /\bportuguese(?:\s+exclusive|\s+edition)?\b|\(pt\)/i]
-];
-var IMG_LANG_PREFIX = [
-  ["JP", /^0:ja\//i],
-  ["ZH", /^0:zh-/i],
-  ["KO", /^0:ko\//i],
-  ["TH", /^0:th\//i],
-  ["ID", /^0:id\//i]
-];
-var ASIAN_LANGS = /* @__PURE__ */ new Set(["JP", "ZH", "KO", "TH", "ID"]);
-function detectImgLang(imgCode) {
-  const s = String(imgCode || "");
-  if (!s) return "";
-  for (const [code, re] of IMG_LANG_PREFIX) if (re.test(s)) return code;
-  return "";
-}
-function detectTextLang(text) {
-  const s = String(text || "");
-  if (!s) return "";
-  if (/\bnon-?english\b/i.test(s)) return "NON_EN";
-  for (const [code, re] of LANG_LABEL_RES) if (re.test(s)) return code;
-  return "";
-}
-var langsOf = /* @__PURE__ */ new WeakMap();
-function inferExpLangs(cat) {
-  if (!cat) return {};
-  if (!langsOf.has(cat)) langsOf.set(cat, workOutExpLangs(cat));
-  return langsOf.get(cat);
-}
-function workOutExpLangs(cat) {
-  const out = { ...cat && cat.expLang || {} };
-  if (!cat || !Array.isArray(cat.rows)) return out;
-  const exp = cat.exp || {};
-  const counts = /* @__PURE__ */ new Map();
-  for (const r of cat.rows) {
-    if (!r || r[3] !== 0) continue;
-    const eid = String(r[2] ?? 0);
-    if (out[eid]) continue;
-    const il = detectImgLang(r[7]);
-    if (!il && !(r[7] && /^0:en\//i.test(String(r[7])))) continue;
-    let c = counts.get(eid);
-    if (!c) {
-      c = { total: 0, langs: {} };
-      counts.set(eid, c);
-    }
-    c.total++;
-    const key = il || "EN";
-    c.langs[key] = (c.langs[key] || 0) + 1;
-  }
-  for (const [eid, label] of Object.entries(exp)) {
-    if (out[eid]) continue;
-    const tl = detectTextLang(label);
-    if (tl && tl !== "NON_EN") out[eid] = tl;
-  }
-  for (const [eid, c] of counts) {
-    if (out[eid] || c.total < 2) continue;
-    for (const [code, n] of Object.entries(c.langs)) {
-      if (ASIAN_LANGS.has(code) && n / c.total >= 0.5) {
-        out[eid] = code;
-        break;
-      }
-    }
-  }
-  return out;
-}
-function detectRowLang(row, expLabel = "", expLangCode = "") {
-  const name = row && row[1] ? String(row[1]) : "";
-  const single = row && row[3] === 0;
-  if (single && expLangCode) return expLangCode;
-  const nameTag = detectTextLang(name);
-  if (nameTag) return nameTag;
-  if (expLangCode) return expLangCode === "ALL" ? "EU" : expLangCode;
-  const imgTag = detectImgLang(row && row[7]);
-  if (imgTag) return imgTag;
-  const expTag = detectTextLang(expLabel);
-  if (expTag) return expTag;
-  return "EU";
-}
-function rowMatchesLangFilter(rowLang, filterLang) {
-  if (!filterLang || rowLang === "ALL") return true;
-  if (filterLang === "NON_EN") return rowLang !== "EU" && rowLang !== "EN";
-  if (ASIAN_LANGS.has(filterLang)) return rowLang === filterLang || rowLang === "NON_EN";
-  if (filterLang === "EN") return rowLang === "EU" || rowLang === "EN";
-  return rowLang === "EU" || rowLang === filterLang;
-}
-var IT_EN_PHRASES = [
-  // Multi-word product & set phrases
-  ["set allenatore fuoriclasse", "elite trainer box"],
-  ["allenatore fuoriclasse", "elite trainer box"],
-  ["scatola di bustine", "booster box"],
-  ["box di bustine", "booster box"],
-  ["box bustine", "booster box"],
-  ["mazzo precostruito", "preconstructed deck"],
-  ["mazzo introduttivo", "starter deck"],
-  ["mazzo tematico", "theme deck"],
-  ["mazzo campione", "champion deck"],
-  ["mini lattina", "mini tin"],
-  ["set completo", "complete sets"],
-  ["ordini del capo", "boss s orders"],
-  ["ricerca accademica", "professor s research"],
-  ["caramella rara", "rare candy"],
-  ["mega ball", "great ball"],
-  // Popular Pokémon IT -> EN set aliases (instant fallback before/alongside expIt)
-  ["evoluzioni prismatiche", "prismatic evolutions"],
-  ["scintille folgoranti", "surging sparks"],
-  ["crepuscolo mascherato", "twilight masquerade"],
-  ["evoluzioni a paldea", "paldea evolved"],
-  ["voltaggio sfolgorante", "vivid voltage"],
-  ["lucentezza siderale", "astral radiance"],
-  ["legami inossidabili", "unbroken bonds"],
-  ["ossidiana infuocata", "obsidian flames"],
-  ["rivali predestinati", "destined rivals"],
-  ["scarlatto e violetto", "scarlet violet"],
-  ["equilibrio perfetto", "perfect order"],
-  ["paradosso temporale", "paradox rift"],
-  ["destini splendenti", "shining fates"],
-  ["tempesta argentata", "silver tempest"],
-  ["gioco di squadra", "team up"],
-  ["destini di paldea", "paldean fates"],
-  ["evoluzioni eteree", "evolving skies"],
-  ["destino sfuggente", "hidden fates"],
-  ["segreto fiabesco", "shrouded fable"],
-  ["avventure insieme", "journey together"],
-  ["sintonia mentale", "unified minds"],
-  ["forze temporali", "temporal forces"],
-  ["30 anniversario", "30th celebration"],
-  ["fragore ribelle", "rebel clash"],
-  ["origine perduta", "lost origin"],
-  ["corona astrale", "stellar crown"],
-  ["astri lucenti", "brilliant stars"],
-  ["colpo fusione", "fusion strike"],
-  ["regno glaciale", "chilling reign"],
-  ["stili di lotta", "battle styles"],
-  ["fiamme oscure", "darkness ablaze"],
-  ["spada e scudo", "sword shield"],
-  ["ascesa eroica", "ascended heroes"],
-  ["caos nascente", "chaos rising"],
-  ["fulmine nero", "black bolt"],
-  ["fuoco bianco", "white flare"],
-  ["zenit regale", "crown zenith"],
-  ["sole e luna", "sun moon"],
-  ["fuoriclasse", "elite trainer box"],
-  ["buio pesto", "pitch black"],
-  ["gran festa", "celebrations"],
-  ["set base", "base set"],
-  // Single-word product / language / TCG terms
-  ["promozionali", "promo"],
-  ["promozionale", "promo"],
-  ["raccoglitore", "binder"],
-  ["minilattina", "mini tin"],
-  ["calendario", "calendar"],
-  ["collezioni", "collection"],
-  ["collezione", "collection"],
-  ["confezioni", "bundle"],
-  ["confezione", "bundle"],
-  ["giapponese", "japanese"],
-  ["pacchetti", "booster"],
-  ["pacchetto", "booster"],
-  ["valigetta", "chest"],
-  ["italiano", "italian"],
-  ["italiana", "italian"],
-  ["spagnolo", "spanish"],
-  ["spagnola", "spanish"],
-  ["francese", "french"],
-  ["tedesco", "german"],
-  ["tedesca", "german"],
-  ["coreano", "korean"],
-  ["coreana", "korean"],
-  ["inglese", "english"],
-  ["bustine", "booster"],
-  ["bustina", "booster"],
-  ["lattine", "tin"],
-  ["lattina", "tin"],
-  ["scatola", "box"],
-  ["energia", "energy"],
-  ["monete", "coin"],
-  ["moneta", "coin"],
-  ["cinese", "chinese"],
-  ["buste", "booster"],
-  ["busta", "booster"],
-  ["mazzi", "deck"],
-  ["mazzo", "deck"],
-  ["lotti", "lot"],
-  ["lotto", "lot"],
-  ["etb", "elite trainer box"],
-  ["upc", "ultra premium collection"],
-  ["sir", "special illustration rare"],
-  ["sar", "special illustration rare"],
-  ["fa", "full art"],
-  ["aa", "alternate art"],
-  ["alt art", "alternate art"]
-].sort((a, b) => b[0].length - a[0].length);
-var IT_EN_RES = IT_EN_PHRASES.map(([it, en]) => [
-  new RegExp(`\\b${it.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"),
-  en
-]);
 
 // robot/cardtrader.js
 var CT_LANG = {
@@ -4447,53 +4855,12 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
 import fs2 from "node:fs";
 import path2 from "node:path";
 import { gzipSync } from "node:zlib";
-
-// src/core/grades.js
-var COMPANIES = [
-  ["PSA", /\bpsa/i],
-  ["BGS", /\b(?:bgs|bsg|b[ae]c+ket+)/i],
-  ["CGC", /\bcgc/i],
-  ["SGC", /\bsgc/i],
-  ["TAG", /\btag(?=\s*(?:grading|10|[1-9]\b))/i],
-  ["ACE", /\bace(?=\s*(?:grading|10|[1-9]\b))/i],
-  ["GRAAD", /\bgra+d\b(?!\s*(?:card|company))|\bgraad/i],
-  ["AiGrading", /\bai[\s.]?gra(?:d|iding)(?:ing|ed)?/i],
-  ["Bazaverse", /\bbazaverse/i],
-  ["AOG", /\baog/i],
-  ["RPA", /\brpa\b/i],
-  ["CCC", /\bccc\b/i],
-  ["PCA", /\bpca\b/i],
-  ["GCA", /\bgca\b/i],
-  ["UCG", /\bucg\b/i],
-  ["CGS", /\bcgs\b/i],
-  ["ARS", /\bars\b(?=\s*\d)/i],
-  ["AP Grading", /\bap grading/i]
-];
-var GRADERS = COMPANIES.map((x) => x[0]);
-var GRADE = /(?<![\d#€$.,/])(10|[1-9](?:[.,]5)?)(?:[.,]0)?(?![\d]|[.,]\d|\s*[€$%]|st\b|nd\b|rd\b|th\b|\s*x\b)/i;
-var HOPE = /\b(?:potential|possible|potenziale|possibile|candidate|candidata|ready|worthy|contender)\b/i;
-function readGrade(text) {
-  const s = String(text || "").replace(/\s+/g, " ");
-  let best = null;
-  for (const [co, re] of COMPANIES) {
-    const m2 = re.exec(s);
-    if (m2 && (!best || m2.index < best.at)) best = { co, at: m2.index, end: m2.index + m2[0].length };
-  }
-  if (!best || HOPE.test(s)) return null;
-  const after = s.slice(best.end, best.end + 40), near = s.slice(0, best.at).slice(-14);
-  const m = GRADE.exec(after) || /(?:^|[^\d#€$.,/])(10|[1-9](?:[.,]5)?)(?:[.,]0)?\s*[-:|[(]?\s*$/.exec(near);
-  if (!m) return null;
-  let grade = m[1].replace(",", ".");
-  if (grade === "10") {
-    if (best.co === "BGS" && /black\s*label/i.test(s)) grade = "10 Black Label";
-    else if (best.co === "CGC" && /pristine/i.test(s)) grade = "10 Pristine";
-  }
-  return best.co === "CCC" && grade === "1" ? null : { co: best.co, grade };
-}
-var gradeWorth = (g) => parseFloat(g) + (/Black|Pristine/.test(g) ? 0.1 : 0);
-
-// robot/offers.js
 var GOOD = /^(mint|near\s*mint)/i;
+function pictureOf(b) {
+  const im = b && b.image || {}, all = [b && b.image_url, im.show && im.show.url, im.url, im.preview && im.preview.url];
+  const u = all.map((x) => String(x || "")).find((x) => /\/uploads\/blueprints\/image\//.test(x) && /\.(?:jpe?g|png|webp)$/i.test(x));
+  return !u ? "" : u.startsWith("/") ? `https://www.cardtrader.com${u}` : u.replace(/^http:/, "https:").replace("//cardtrader.com/", "//www.cardtrader.com/");
+}
 var isYes = (v) => v === true || v === "true" || v === 1 || v === "1";
 var LANGS = { en: "EN", it: "IT", jp: "JP", ja: "JP", de: "DE", fr: "FR", es: "ES", kr: "KO", ko: "KO", "zh-cn": "ZH", "zh-tw": "ZH" };
 var SLAB_FIELDS = ["card", "lang", "foil", "price", "company", "grade", "text"];
@@ -4551,7 +4918,8 @@ async function saveOffers({ token, baseUrl, games = [], nightly = [], minutes = 
   }
   const sets = setsForTonight(toArr(await ask("/expansions")), gameOf, nightly, today2);
   const res = { date: today2, fields: FIELDS, rows: [], graded: {}, slabFields: SLAB_FIELDS, slabs: [], cards: [], sets: {} };
-  let read = 0, failed = 0, inRow = 0, next = 0, stop = "";
+  const pics = /* @__PURE__ */ new Map();
+  let read = 0, failed = 0, inRow = 0, next = 0, stop = "", like = "";
   const readSet = async (e) => {
     const forSale = await ask(`/marketplace/products?expansion_id=${e.id}`);
     const cards = toArr(await ask(`/blueprints/export?expansion_id=${e.id}`));
@@ -4565,7 +4933,9 @@ async function saveOffers({ token, baseUrl, games = [], nightly = [], minutes = 
       }
     }
     for (const b of cards) {
-      const cm = toArr(b.card_market_ids).map(Number);
+      const cm = toArr(b.card_market_ids).map(Number), pic = cm.length ? pictureOf(b) : "";
+      if (pic) pics.set(+b.id, [pic, b.name || ""]);
+      else if (cm.length) like = like || String(b.image_url || JSON.stringify(b.image || ""));
       res.cards.push([+b.id, +e.id, cm, b.tcg_player_id != null ? +b.tcg_player_id : null, cm.length ? null : [b.name, b.version].filter(Boolean).join(" ")]);
     }
     res.sets[e.id] = [gameOf.get(+e.game_id), e.name || ""];
@@ -4585,11 +4955,12 @@ async function saveOffers({ token, baseUrl, games = [], nightly = [], minutes = 
   };
   await Promise.all([worker(), worker(), worker()]);
   if (stop) log2("offers: CardTrader is not answering, stopped for tonight:", stop);
+  log2(`offers: ${pics.size} pictures, such as ${([...pics.values()][0] || ["none"])[0]}${pics.size ? "" : `, instead ${like.slice(0, 200)}`}`);
   const zipped = gzipSync(JSON.stringify(res), { level: 9 });
   fs2.writeFileSync(path2.join(out, "offers.json.gz"), zipped);
   const named = res.slabs.filter((x) => x[4]).length;
   log2(`offers: ${read} of ${sets.length} sets, ${res.rows.length} rows for ${new Set(res.rows.map((r) => r[0])).size} cards${failed ? `, ${failed} sets failed` : ""}, ${Math.round(zipped.length / 1024)} KB, ${res.slabs.length} graded copies (${named} with a clear grade), ${Math.round((Date.now() - t0) / 1e3)} seconds`);
-  return res;
+  return { ...res, pics };
 }
 
 // robot/graded.js
@@ -4642,14 +5013,14 @@ function gradedCards(game, res, cat, before, today2) {
   return { game, updated: today2, cards };
 }
 function saveGraded({ res, catalogs, before, out, today: today2, log: log2 = console.log }) {
-  const said = [];
+  const said2 = [];
   for (const [game, cat] of catalogs) {
     const made = gradedCards(game, res, cat, before(game), today2), n = Object.keys(made.cards).length;
     if (!n) continue;
     fs3.writeFileSync(path3.join(out, `graded-${game}.json`), JSON.stringify(made));
-    said.push(`${game} ${n}`);
+    said2.push(`${game} ${n}`);
   }
-  log2(`graded: cards with graded copies for sale: ${said.join(", ") || "none"}`);
+  log2(`graded: cards with graded copies for sale: ${said2.join(", ") || "none"}`);
 }
 
 // robot/scan.js
@@ -5219,7 +5590,7 @@ function loadHistory() {
 }
 var CATEGORY = { pokemon: /^pok[eé]mon$/i, onepiece: /one piece/i, riftbound: /riftbound/i, dragonball: /dragon ball super/i, cyberpunk: /cyberpunk/i, lorcana: /lorcana/i, magic: /^magic/i, yugioh: /yu-?gi-?oh/i };
 var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
-async function findImages(products, cache, catalogImgs = /* @__PURE__ */ new Map()) {
+async function findImages(products, cache, catalogImgs = /* @__PURE__ */ new Map(), catalogs = /* @__PURE__ */ new Map()) {
   const strict = !process.env.CM_BASE;
   const need = [];
   let found = 0;
@@ -5229,6 +5600,11 @@ async function findImages(products, cache, catalogImgs = /* @__PURE__ */ new Map
     if (cmId && catalogImgs.has(`${p.game}:${cmId}`)) {
       cache[p.id] = { name: p.name, cmId, u: catalogImgs.get(`${p.game}:${cmId}`), tried: today };
       found++;
+      continue;
+    }
+    const cat = p.kind === "sealed" && cmId && catalogs.get(p.game);
+    if (cat && cat.like && cat.rows.some((r) => +r[0] === cmId)) {
+      cache[p.id] = { name: p.name, cmId, u: null, tried: today };
       continue;
     }
     const c = cache[p.id];
@@ -5364,7 +5740,7 @@ function resolveOrderImages(state, catalogsByGame, checkDate = today) {
       if (!l || l.state === "cancelled" || l.pid || !l.name) continue;
       const hit = strictMatchCatalogRow(l.name, o.kind || "other", cat.rows, cat.exp || {});
       if (!hit) continue;
-      const im = hit[7] ? expandImg(hit[7], hit[0]) : null;
+      const im = hit[7] ? expandImg(hit[7], hit[0]) : null, near = im ? null : pictureFor(hit, cat);
       out[l.id] = {
         q: l.name,
         game: o.game,
@@ -5373,6 +5749,7 @@ function resolveOrderImages(state, catalogsByGame, checkDate = today) {
         cmName: hit[1],
         u: im ? im.u : null,
         h: im ? im.h : null,
+        ...near ? { like: expandImg(near.code, near.id).u } : {},
         checked: checkDate
       };
     }
@@ -5451,13 +5828,26 @@ async function main() {
           else if (game === "dragonball") await enrichDragonBallCatalog(out, exp, { tcgcsvBase: TCGCSV, getJson, log });
           await complete(true);
         }
-        const noScan = /* @__PURE__ */ new Set();
+        const noScan = /* @__PURE__ */ new Set(), like = {};
         if (shouldEnrich) {
           try {
             const us = await usCards(game, { tcgcsvBase: TCGCSV, getJson });
             usLists.set(game, us);
             const gone = dropEmpty(out, us);
             let more = 0;
+            const lists = await boxLists(game, { tcgcsvBase: TCGCSV, getJson });
+            let weak = {};
+            if (lists.west) {
+              let known = {};
+              if (game === "magic") try {
+                known = await mtgjsonBoxes();
+              } catch (e) {
+                log("magic: MTGJSON did not answer:", e.message);
+              }
+              const b = findBoxes({ rows: out, exp, expLang, like }, { ...lists, known });
+              weak = b.weak;
+              log(`${game}: ${b.own} boxes with their own picture (${b.corrected} corrected), ${b.like} with a similar one`);
+            }
             if (game === "magic") {
               const had = new Set(out.map((r) => r[7]));
               try {
@@ -5467,13 +5857,17 @@ async function main() {
               }
               for (const r of out) if (r[7] && !had.has(r[7])) noScan.add(r[7]);
             }
-            more += fillPictures(out, readLinks(HIST), us);
+            const links = readLinks(HIST);
+            more += fillPictures(out, links, us);
+            for (const x of Object.values(links)) if (/^https:/.test(x)) noScan.add(x);
+            const similar = likeBoxes({ rows: out, exp, expLang, like }, weak);
+            log(`${game}: ${similar} more boxes with a similar picture, ${out.filter((r) => r[3] === 1 && !r[7] && !like[r[0]]).length} of ${sealed.length} without any`);
             log(`${game}: ${more} more pictures by number, ${gone} that do not exist left out, ${out.filter((r) => !r[7]).length} of ${out.length} still without`);
           } catch (e) {
             log(`${game}: no more pictures tonight:`, e.message);
           }
         }
-        catalogsByGame.set(game, { rows: out, exp, expLang, expIt, cats, noScan });
+        catalogsByGame.set(game, { game, rows: out, exp, expLang, expIt, cats, noScan, like });
         for (const r of out) {
           if (!r[7]) continue;
           const im = expandImg(r[7], r[0]);
@@ -5485,6 +5879,7 @@ async function main() {
         if (Object.keys(cats).length) catPayload.cats = cats;
         if (Object.keys(expCode).length) catPayload.expCode = expCode;
         if (Object.keys(expTotal).length) catPayload.expTotal = expTotal;
+        if (Object.keys(like).length) catPayload.like = like;
         saveCatalog.set(game, () => fs5.writeFileSync(path5.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload)));
         saveCatalog.get(game)();
         log(`${game}: catalog with ${out.length} products`);
@@ -5515,7 +5910,7 @@ async function main() {
     const imgPath = path5.join(HIST, "images.json");
     const cache = readJson(imgPath, {});
     try {
-      await findImages(allProducts, cache, catalogImgs);
+      await findImages(allProducts, cache, catalogImgs, catalogsByGame);
     } catch (e) {
       log("picture lookup failed:", e.message);
     }
@@ -5530,6 +5925,13 @@ async function main() {
         if (key) tracked.img[key] = c.u;
       }
     }
+  }
+  tracked.like = {};
+  for (const p of allProducts) {
+    if (!p.cm || !p.cm.id || p.noimg || tracked.img && tracked.img[p.id]) continue;
+    const cat = catalogsByGame.get(p.game), near = cat && pictureFor(cat.rows.find((r) => +r[0] === +p.cm.id), cat);
+    const im = near && near.alike && expandImg(near.code, near.id);
+    if (im) tracked.like[p.id] = im.u;
   }
   if (config.scan !== false && !process.env.CM_BASE) {
     try {
@@ -5573,11 +5975,12 @@ async function main() {
       log("offers skipped:", e.message);
     }
     try {
-      const learned = learnLinks(HIST, res.cards, catalogsByGame), links = learned ? readLinks(HIST) : {};
+      const learned = learnLinks(HIST, res.cards, catalogsByGame, { pics: res.pics, usLists }), links = learned ? readLinks(HIST) : {};
       let more = 0;
       if (learned) for (const [game, us] of usLists) {
-        const n = fillPictures(catalogsByGame.get(game).rows, links, us);
+        const cat = catalogsByGame.get(game), n = fillPictures(cat.rows, links, us);
         if (n) {
+          likeBoxes(cat);
           saveCatalog.get(game)();
           more += n;
         }
