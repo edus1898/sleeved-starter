@@ -1239,7 +1239,7 @@ function pendingDeliveries(state, today2 = isoDate()) {
       out.push({ order: o, line: l, product, days, overdue: days != null && days < 0 });
     }
   }
-  return out.sort((a, b) => (a.line.eta || "9999") < (b.line.eta || "9999") ? -1 : 1);
+  return out.sort((a, b) => (a.line.eta || "9999").localeCompare(b.line.eta || "9999"));
 }
 function triggeredAlerts(state, book) {
   const out = [];
@@ -1429,8 +1429,8 @@ function weeklyReport(state, book, today2 = isoDate(), lotData = null) {
 var comma = (money) => /\d,\d/.test(money(1.5));
 var dec = (s, money) => comma(money) ? s.replace(".", ",") : s;
 var shortName = (s) => {
-  const x = String(s || "");
-  return x.replace(/\s*\[[^\]]*\]/g, "").trim() || x;
+  const x = String(s || ""), y = x.replace(/\s*\[[^\]]*\]/g, "").trim() || x;
+  return y.replace(/\s*\(#([A-Z]+\d*-\d+\w*)\)/, (all, code) => y.replace(all, "").includes(code) ? "" : all);
 };
 function signalText(s, t2, money) {
   const v = s.v || {};
@@ -1610,7 +1610,6 @@ var IT = {
   "{name} stays on old orders and on the cards they share, but no longer appears in new ones.": "{name} resta negli ordini vecchi e sulle carte condivise, ma non compare pi\xF9 in quelli nuovi.",
   "{name} still owes {amount}": "{name} deve ancora {amount}",
   "{name} still owes {amount}. Settle that in Money first.": "{name} deve ancora {amount}. Prima sistemate in Soldi.",
-  "{name} was due {date} from {shop}": "{name} era previsto per il {date} da {shop}",
   "{name} was due back from grading on {date}": "{name} doveva tornare dalla gradazione il {date}",
   "{name}: now {price}": "{name}: ora {price}",
   "{name}. You hold {n}.": "{name}. Ne hai {n}.",
@@ -1735,7 +1734,7 @@ var IT = {
   "Card edge, top": "Bordo carta, sopra",
   "Card out for grading": "Carta in gradazione",
   "Card to grade": "Carta da gradare",
-  "Cardmarket, local store\u2026": "Cardmarket, negozio\u2026",
+  "e.g. Cardmarket": "es. Cardmarket",
   "Cards linked to it stay in the collection, but lose the link.": "Le carte collegate restano in collezione, ma perdono il collegamento.",
   "Cards per pack": "Carte per bustina",
   "Cards pulled are worth": "Valore delle carte trovate",
@@ -1789,7 +1788,6 @@ var IT = {
   "Compare preorder prices across shops before ordering.": "Confrontare i prezzi di preordine nei negozi prima di ordinare.",
   "Compared with keeping it sealed": "Rispetto a tenerlo sigillato",
   "Condition": "Condizione",
-  "Condition, language & storage (optional)": "Condizione, lingua e posizione (facoltativo)",
   "Connect": "Collega",
   "Connect a group from GitHub": "Collega un gruppo da GitHub",
   "Connect from GitHub": "Collega da GitHub",
@@ -1854,7 +1852,6 @@ var IT = {
   "e.g. Fair venue, local shop": "es. Padiglione fiera, negozio",
   "e.g. OP14 Release, Milan Games Week": "es. Uscita OP14, Milan Games Week",
   "each": "l'uno",
-  "Edit": "Modifica",
   "Edit collection item": "Modifica articolo in collezione",
   "Edit event": "Modifica evento",
   "Edit note": "Modifica nota",
@@ -1872,6 +1869,19 @@ var IT = {
   "Enter a price above zero.": "Inserisci un prezzo maggiore di zero.",
   "Enter a quantity above zero.": "Inserisci una quantit\xE0 maggiore di zero.",
   "Enter a title.": "Inserisci un titolo.",
+  "Write something first.": "Scrivi prima qualcosa.",
+  "{n} match in {game}": "{n} risultato in {game}",
+  "{n} matches in {game}": "{n} risultati in {game}",
+  "price of several languages together, not only yours": "prezzo di pi\xF9 lingue insieme, non solo la tua",
+  "since it came out of the box": "da quando \xE8 uscita dal box",
+  "picture of something similar": "immagine di qualcosa di simile",
+  "picture of something similar, the letters are its real language": "immagine di qualcosa di simile, le lettere sono la sua vera lingua",
+  "Was due {date}": "Era previsto per il {date}",
+  "You paid": "Pagato",
+  "How many of your {n}": "Quanti dei tuoi {n}",
+  "Condition, language and storage (optional)": "Condizione, lingua e posizione (facoltativo)",
+  "Date, condition, language and storage (optional)": "Data, condizione, lingua e posizione (facoltativo)",
+  "Expected date, service level, tracking and note (optional)": "Data prevista, tipo di servizio, spedizione e nota (facoltativo)",
   "Enter a valid market value.": "Inserisci un valore di mercato valido.",
   "Enter a valid price paid.": "Inserisci un prezzo pagato valido.",
   "Enter a valid quantity to trade away.": "Inserisci una quantit\xE0 valida da scambiare.",
@@ -2021,7 +2031,7 @@ var IT = {
   "loaded the example collection": "ha caricato la collezione di esempio",
   "Loading the cards of this set\u2026": "Carico le carte di questo set\u2026",
   "Local game store": "Negozio di giochi in citt\xE0",
-  "Local shop, friend\u2026": "Negozio di fiducia, amico\u2026",
+  "Local shop, friend\u2026": "Negozio, amico\u2026",
   "Location": "Luogo",
   "Log what you bought, who paid and when it should arrive. The app works out who owes what.": "Segna cosa avete comprato, chi ha pagato e quando dovrebbe arrivare. L'app calcola chi deve cosa.",
   "logged {price} for {name}": "ha inserito {price} per {name}",
@@ -2087,7 +2097,7 @@ var IT = {
   "Not linked to Cardmarket": "Non collegato a Cardmarket",
   "Not linked to Cardmarket, so you enter its price by hand.": "Non collegato a Cardmarket, quindi il prezzo lo inserisci tu.",
   "not paid yet": "non ancora pagato",
-  "Not paid yet": "Non ancora pagato",
+  "Not paid yet": "Da pagare",
   "Not set": "Non indicata",
   "Note": "Nota",
   "Notes": "Note",
@@ -2255,7 +2265,7 @@ var IT = {
   "Search for it on Cardmarket": "Cercalo su Cardmarket",
   "Search in this set": "Cerca in questo set",
   "Search notes\u2026": "Cerca nelle note\u2026",
-  "Search your collection": "Cerca nella collezione",
+  "Search your collection": "Cerca tra le tue\u2026",
   "Searching Cardmarket and nightly prices work in the hosted version. Until then, enter prices by hand.": "La ricerca su Cardmarket e i prezzi di ogni notte funzionano nella versione online. Intanto inserisci i prezzi a mano.",
   "Searching\u2026": "Ricerca\u2026",
   "Sections": "Sezioni",
@@ -2369,7 +2379,6 @@ var IT = {
   "The rise did not last, so the old price is probably the real one.": "L'aumento non \xE8 durato, quindi il prezzo vero \xE8 probabilmente quello di prima.",
   "The same entry was changed again after this: {list}. Undoing goes back to before all of it.": "La stessa voce \xE8 stata modificata ancora dopo: {list}. Annullando si torna a prima di tutto questo.",
   "The shared data file in the repository is damaged.": "Il file dei dati condivisi nel repository \xE8 danneggiato.",
-  "the shop": "il negozio",
   'The token is not allowed to start the price robot. Add "Actions: Read and write" to the token, or start it from the Actions tab on GitHub.': 'Il token non pu\xF2 avviare il robot dei prezzi. Aggiungi "Actions: Read and write" al token, oppure avvialo dalla scheda Actions su GitHub.',
   "There are no automatic pictures for this game.": "Per questo gioco non ci sono immagini automatiche.",
   "This card is already out for grading.": "Questa carta \xE8 gi\xE0 in gradazione.",
@@ -2591,11 +2600,9 @@ var IT = {
   "Getting the {game} names and prices\u2026": "Prendo nomi e prezzi di {game}\u2026",
   "This phone cannot look through all games at once, so it needs to know the game.": "Questo telefono non riesce a cercare in tutti i giochi insieme, quindi deve sapere il gioco.",
   "No card found in this photo. Try one taken straight from above, with the card filling most of it. Boxes cannot be scanned.": "In questa foto non trovo nessuna carta. Prova con una scattata dritta dall'alto, con la carta che la riempie quasi tutta. I box non si possono scansionare.",
-  "Added {name}": "Aggiunta: {name}",
   "No {game} card found in this photo. Try one taken straight from above, with the card filling most of it.": "In questa foto non trovo nessuna carta di {game}. Prova con una scattata dritta dall'alto, con la carta che la riempie quasi tutta.",
   "Settings": "Impostazioni",
   "What do you want to add?": "Cosa vuoi aggiungere?",
-  "Point the camera at it": "Inquadrala con la fotocamera",
   "Add a card or box": "Aggiungi una carta o un box",
   "Search by name or number": "Cercala per nome o numero",
   "Opened a box": "Box aperto",
@@ -2670,7 +2677,6 @@ var IT = {
   "Who shares the cash": "Chi divide i contanti",
   "Pulled from {name}": "Trovata in {name}",
   "From a box, since it was pulled": "Da un box, da quando \xE8 stata trovata",
-  "From a box: the % starts from what the card was worth when it was pulled.": "Da un box: la % parte da quanto valeva la carta quando \xE8 stata trovata.",
   "from a box": "da un box",
   "{n} from a box": "{n} da un box",
   "Worth when pulled": "Valore quando trovata",
