@@ -309,7 +309,18 @@ function priceFit(page, lang2, game = "") {
   if (!lang2) return many ? "unset" : "exact";
   if (page === lang2) return "exact";
   if (!many || !rowMatchesLangFilter(page, lang2)) return "other";
-  return lang2 === "EN" && MOSTLY_ENGLISH.has(game) ? "near" : many;
+  return page === "EU" && lang2 === "EN" && MOSTLY_ENGLISH.has(game) ? "near" : many;
+}
+function askIn(entry, lang2, foil) {
+  const all = (entry || []).slice(2), f = foil ? 1 : 0, both = new Set(all.map((l) => l[1])).size > 1;
+  const x = all.find((l) => l[0] === lang2 && (!both || l[1] === f));
+  return x ? [x[2], x[3]] : null;
+}
+var JP_GAMES = ["onepiece", "dragonball"];
+function cheapestIsJapanese(entry, foil) {
+  const jp = askIn(entry, "JP", foil), en = askIn(entry, "EN", foil);
+  if (!jp || !en || !(jp[0] > 0) || !(en[0] > 0)) return 0;
+  return jp[0] <= en[0] ? 2 : jp[0] <= en[0] * 1.3 ? 1 : 0;
 }
 
 // src/core/money.js
@@ -804,6 +815,24 @@ function sma(values, n) {
   return out;
 }
 var pct = (now, then) => now != null && then ? (now - then) / then * 100 : null;
+function lineLang(state, o, l) {
+  if (l.lang || !isPulledFromBox(state, o)) return l.lang || "";
+  const box = get(state, "products", state.sales[o.sourceOpenId].pid);
+  if (!box || box.lang) return box ? box.lang : "";
+  const langs = new Set(list(state, "orders").flatMap((x) => (x.lines || []).filter((y) => y && y.pid === box.id && y.state !== "cancelled" && y.lang).map((y) => y.lang)));
+  return langs.size === 1 ? [...langs][0] : "";
+}
+function langsByProduct(state) {
+  const out = /* @__PURE__ */ new Map();
+  for (const o of list(state, "orders")) for (const l of o.lines || []) {
+    if (!l || l.state === "cancelled" || !l.pid) continue;
+    const lang2 = lineLang(state, o, l);
+    if (!lang2) continue;
+    if (!out.has(l.pid)) out.set(l.pid, /* @__PURE__ */ new Set());
+    out.get(l.pid).add(lang2);
+  }
+  return out;
+}
 function effectiveProductLang(p, lots = []) {
   if (p && p.lang) return p.lang;
   const active = (lots || []).filter((l) => l && l.left > 0 && l.lang);
@@ -818,22 +847,12 @@ function lowIsOdd(mk) {
   for (let i = mk.l.length - 1; i >= 0 && x.length < 7; i--) if (mk.l[i] > 0 && mk.t[i] > 0) x.push(mk.l[i] / mk.t[i]);
   return x.length > 0 && x.sort((a, b) => a - b)[x.length >> 1] < HALF;
 }
+var LANG_DAYS = 7;
 function buildBook(state, market, basis = "trend") {
   const book = /* @__PURE__ */ new Map();
   const manualBy = {};
   for (const m of list(state, "manual")) (manualBy[m.pid] ||= []).push({ d: m.date, v: +m.price });
-  const lotLangsByPid = /* @__PURE__ */ new Map();
-  for (const o of list(state, "orders")) {
-    for (const l of o.lines || []) {
-      if (!l || l.state === "cancelled" || !l.pid || !l.lang) continue;
-      let set2 = lotLangsByPid.get(l.pid);
-      if (!set2) {
-        set2 = /* @__PURE__ */ new Set();
-        lotLangsByPid.set(l.pid, set2);
-      }
-      set2.add(l.lang);
-    }
-  }
+  const lotLangsByPid = langsByProduct(state);
   const readSeries = (mk, low = basis === "low") => {
     const out = [];
     if (!mk || !market || !Array.isArray(market.d)) return out;
@@ -856,7 +875,9 @@ function buildBook(state, market, basis = "trend") {
     let series = [], quote = null, cmQuote = null, langQuote = null, source = "none", priceLang = "", updated = null, earlier = [];
     if (p.kind !== "graded") {
       const langSeries = mkLang ? readSeries(mkLang) : [];
-      if (mkLang && (langSeries.length || mkLang.q)) {
+      const seenOn = langSeries.length ? langSeries.at(-1).d : "", newest = market && Array.isArray(market.d) ? market.d.at(-1) : "";
+      const gone = mkLang && !mkLang.q && mkBase && mkBase.q && seenOn && newest && addDays(seenOn, LANG_DAYS) < newest;
+      if (mkLang && !gone && (langSeries.length || mkLang.q)) {
         series = langSeries;
         quote = mkLang.q || null;
         langQuote = quote;
@@ -899,7 +920,23 @@ function buildBook(state, market, basis = "trend") {
       }
     }
     const fit = source === "cardtrader" ? "exact" : source === "cardmarket" ? priceFit(page, pLang, p.game) : "";
-    book.set(p.id, { series, quote, cmQuote, langQuote, source, priceLang, updated, earlier, page, sure, fit, odd: odd && source === "cardmarket" && quote ? +quote.low || 0 : 0, ask: langKey && market && market.ask && market.ask[langKey] || null });
+    book.set(p.id, {
+      series,
+      quote,
+      cmQuote,
+      langQuote,
+      source,
+      priceLang,
+      updated,
+      earlier,
+      page,
+      sure,
+      fit,
+      odd: odd && source === "cardmarket" && quote ? +quote.low || 0 : 0,
+      ask: langKey && market && market.ask && market.ask[langKey] || null,
+      // The cheapest one of all languages is most likely Japanese like this one: 2 nearly always, 1 probably.
+      jp: fit === "all" && pLang === "JP" && !(p.cm && p.cm.foil) && market && market.jp && market.jp[baseKey] || 0
+    });
   }
   return book;
 }
@@ -936,7 +973,7 @@ function buildLots(state, { onlyDirect = false } = {}) {
         holder: l.holder || null,
         location: l.location || "",
         condition: l.condition || "",
-        lang: l.lang || "",
+        lang: lineLang(state, o, l),
         shop: o.shop || "",
         outs: [],
         isConversion: !!o.isConversion,
@@ -2802,21 +2839,15 @@ var IT = {
   "One price for all western languages": "Un prezzo unico per tutte le lingue occidentali",
   "One price for all Asian languages": "Un prezzo unico per tutte le lingue asiatiche",
   "One price for all languages": "Un prezzo unico per tutte le lingue",
-  "Its language is not set": "La lingua non \xE8 indicata",
   "The cheapest {lang} one on CardTrader is {price} ({n} for sale).": "Su CardTrader la pi\xF9 economica in {lang} costa {price} ({n} in vendita).",
-  "Too few to go by, so it does not count.": "Sono troppo poche per basarsi su quelle, quindi non conta.",
-  "That is far above the usual price, so it does not count.": "\xC8 molto sopra il prezzo abituale, quindi non conta.",
   "Cheapest on CardTrader, {date}": "Il pi\xF9 economico su CardTrader, {date}",
   "Price on CardTrader, {date}": "Prezzo su CardTrader, {date}",
   "Usual price on Cardmarket, {date}": "Prezzo abituale su Cardmarket, {date}",
   "Cardmarket, several languages": "Cardmarket, pi\xF9 lingue insieme",
   "Cardmarket has one price here for several languages. Say which language yours is, and it gets the closest price there is.": "Qui Cardmarket ha un solo prezzo per pi\xF9 lingue. Indica in che lingua \xE8 la tua e avr\xE0 il prezzo pi\xF9 vicino che c'\xE8.",
   "Set the language": "Indica la lingua",
-  "Cardmarket does not say what the {lang} one alone is worth: it can be more or less.": "Cardmarket non dice quanto vale da sola la versione in {lang}: pu\xF2 valere di pi\xF9 o di meno.",
   "No {lang} one is for sale on CardTrader right now.": "Su CardTrader ora non ce n'\xE8 nessuna in vendita in {lang}.",
-  "If you know its price, enter it.": "Se conosci il suo prezzo, inseriscilo.",
   "The cheapest one is listed at {price}, less than half of that. It is probably something else, so it does not count.": "Il pi\xF9 economico \xE8 in vendita a {price}, meno della met\xE0. Probabilmente \xE8 un'altra cosa, quindi non conta.",
-  "Cardmarket has one price for several languages here, but nearly all copies are English.": "Qui Cardmarket ha un solo prezzo per pi\xF9 lingue, ma quasi tutte le copie sono in inglese.",
   "Cheapest in each language": "La pi\xF9 economica in ogni lingua",
   "English for Asia": "Inglese per l'Asia",
   "out since {date}": "uscito dal {date}",
@@ -2826,7 +2857,28 @@ var IT = {
   "From the publishers' own pages where they give a day, otherwise from the American shop list. Checked again every night. A tick means two lists agree or the publisher says so.": "Dalle pagine ufficiali degli editori quando indicano un giorno, altrimenti dalla lista dei negozi americani. Si ricontrollano ogni notte. La spunta vuol dire che due liste sono d'accordo o che lo dice l'editore.",
   "Missing, because nobody publishes the days in a way the app could rely on: Riftbound and Lorcana in Asia, Pok\xE9mon in Korea and China, Yu-Gi-Oh! in Korea.": "Mancano, perch\xE9 nessuno pubblica le date in modo affidabile per l'app: Riftbound e Lorcana in Asia, Pok\xE9mon in Corea e Cina, Yu-Gi-Oh! in Corea.",
   "New releases": "Nuove uscite",
-  "See all": "Vedi tutto"
+  "See all": "Vedi tutto",
+  "Several languages together, because yours is not set": "Pi\xF9 lingue insieme, perch\xE9 la tua non \xE8 indicata",
+  "Not checked yet for which language this is": "Non ancora verificato per quale lingua vale",
+  "All western languages together, nearly all are {lang}": "Tutte le lingue occidentali insieme, quasi tutte in {lang}",
+  "All western languages together, not only {lang}": "Tutte le lingue occidentali insieme, non solo {lang}",
+  "All Asian languages together, not only {lang}": "Tutte le lingue asiatiche insieme, non solo {lang}",
+  "All languages together, not only {lang}": "Tutte le lingue insieme, non solo {lang}",
+  "Before a price: it is for several languages together, not only yours. Tap the card to see more.": "Davanti a un prezzo: vale per pi\xF9 lingue insieme, non solo per la tua. Tocca la carta per saperne di pi\xF9.",
+  "The {lang} one costs between {low} and {high}": "In {lang} costa tra {low} e {high}",
+  "The cheapest {lang} one costs {price}": "In {lang} la pi\xF9 economica costa {price}",
+  "The {lang} one costs {price} or more": "In {lang} costa almeno {price}",
+  "The version is right, but Cardmarket puts the languages together.": "La versione \xE8 quella giusta, ma Cardmarket mette insieme le lingue.",
+  "{price} is the cheapest one there in any language.": "L\xEC la pi\xF9 economica in qualsiasi lingua costa {price}.",
+  "The {lang} one alone can cost more or less.": "Quella in {lang} da sola pu\xF2 costare di pi\xF9 o di meno.",
+  "{price} is the cheapest {lang} one on CardTrader ({n} for sale).": "Su CardTrader la pi\xF9 economica in {lang} costa {price} ({n} in vendita).",
+  "The next nightly update finds out. Until then the price can be the one of another language.": "Lo scopre il prossimo aggiornamento notturno. Fino ad allora il prezzo pu\xF2 essere quello di un'altra lingua.",
+  "Cheapest in any language, almost certainly the {lang} one": "La pi\xF9 economica in qualsiasi lingua, quasi certamente in {lang}",
+  "Cheapest in any language, probably the {lang} one": "La pi\xF9 economica in qualsiasi lingua, probabilmente in {lang}",
+  "The {lang} one almost certainly costs about {price}": "In {lang} costa quasi certamente circa {price}",
+  "The {lang} one probably costs about {price}": "In {lang} costa probabilmente circa {price}",
+  "On CardTrader the Japanese one is not dearer than the English one, so the cheapest one on Cardmarket is nearly always Japanese: true for 97% of 430 One Piece cards we checked.": "Su CardTrader quella giapponese non costa pi\xF9 di quella inglese, quindi la pi\xF9 economica su Cardmarket \xE8 quasi sempre giapponese: vero per il 97% di 430 carte One Piece controllate.",
+  "On CardTrader the Japanese one is only a little dearer than the English one. We checked 117 such One Piece cards: for 8 out of 10 this price was right to within a quarter.": "Su CardTrader quella giapponese costa solo un po' pi\xF9 di quella inglese. Abbiamo controllato 117 carte One Piece cos\xEC: per 8 su 10 questo prezzo era giusto, con uno scarto massimo di un quarto."
 };
 
 // src/core/match.js
@@ -5401,9 +5453,10 @@ function computeCtQuote(items, { lang: lang2, kind = "single", foil = false, nam
   const trend = pool.length >= 2 ? round22(Math.min((pool[0] + pool[1]) / 2, pool[0] * 1.15)) : low;
   return { trend, low, count: pool.length, source: "cardtrader", lang: lang2, d: today2 };
 }
-function isReliableCtQuote(ctQuote, cmQuote, lang2 = "") {
+function isReliableCtQuote(ctQuote, cmQuote, lang2 = "", kind = "") {
   if (!ctQuote || !(ctQuote.trend > 0)) return false;
   const count = +ctQuote.count || 0;
+  if (kind === "single" && cmQuote && +cmQuote.low > 0 && ctQuote.low >= +cmQuote.low && ctQuote.low <= +cmQuote.trend) return true;
   if (count < 3) return false;
   const cmRef = cmQuote ? +cmQuote.trend || +cmQuote.low || 0 : 0;
   if (cmRef > 0) {
@@ -5463,18 +5516,7 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
       rowsByGameId.set(game, new Map(cat.rows.map((r) => [+r[0], r])));
     }
   }
-  const lotLangsByPid = /* @__PURE__ */ new Map();
-  for (const o of list(state, "orders")) {
-    for (const l of o.lines || []) {
-      if (!l || l.state === "cancelled" || !l.pid || !l.lang) continue;
-      let set2 = lotLangsByPid.get(l.pid);
-      if (!set2) {
-        set2 = /* @__PURE__ */ new Set();
-        lotLangsByPid.set(l.pid, set2);
-      }
-      set2.add(l.lang);
-    }
-  }
+  const lotLangsByPid = langsByProduct(state);
   const targetMap = /* @__PURE__ */ new Map();
   for (const p of list(state, "products")) {
     if (!p || !p.cm || !p.cm.id || p.kind === "graded") continue;
@@ -5636,13 +5678,13 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
       }
       asks[key] = [q.low, q.count];
       const cmQ = baseQuotes ? baseQuotes[cmKey(p)] : null;
-      if (!isReliableCtQuote(q, cmQ, lang2)) {
+      if (!isReliableCtQuote(q, cmQ, lang2, p.cm.foil ? "" : p.kind)) {
         log2(`cardtrader skipped inflated/thin ${key} (CT \u20AC${q.trend} x${q.count} vs CM \u20AC${cmQ && (cmQ.trend || cmQ.low) || "?"})`);
         continue;
       }
       quotes[key] = { ...q, bpId: usedBpId };
       fetched++;
-    }
+    } else if (mpMemo.has(`${usedBpId}:${ctLang}`)) asks[key] = [0, 0];
   }
   log2(`cardtrader: priced ${fetched}/${targets.length} language-specific products (${mapped} mapped)`);
   return { quotes, asks, fetched, mapped };
@@ -8181,6 +8223,7 @@ async function releasePictures(list2, { pubs = /* @__PURE__ */ new Map(), get: g
 }
 
 // robot/update.src.mjs
+var BEGAN = Date.now();
 var ROOT = process.env.DATA_DIR || ".";
 var OUT = path8.join(ROOT, "_market");
 var HIST = path8.join(ROOT, "history");
@@ -8414,6 +8457,15 @@ function pagesOf(products, catalogs) {
   }
   return out;
 }
+function japaneseOnes(products, page, langsOf2) {
+  const out = {}, seen = {};
+  for (const p of products) {
+    if (!JP_GAMES.includes(p.game) || p.kind !== "single" || !p.cm || page[`${p.game}:${p.cm.id}`] !== "ALL") continue;
+    const list2 = seen[p.game] ??= langsOf2(p.game) || {}, how = cheapestIsJapanese(list2.cards && list2.cards[p.cm.id], p.cm.foil);
+    if (how) out[cmKey(p)] = how;
+  }
+  return out;
+}
 function buildTracked(history, quotes, updated) {
   const from = addDays(today, -(KEEP_DAYS3 - 1));
   const dates = /* @__PURE__ */ new Set();
@@ -8634,6 +8686,11 @@ async function main() {
   const tracked = buildTracked(history, quotes, updated);
   tracked.page = pagesOf(allProducts, catalogsByGame);
   if (asks) tracked.ask = asks;
+  try {
+    tracked.jp = japaneseOnes(allProducts, tracked.page, (g) => before(`langs-${g}.json`));
+  } catch (e) {
+    log("japanese prices skipped:", e.message);
+  }
   if (config.pictures !== false) {
     const imgPath = path8.join(HIST, "images.json");
     const cache = readJson(imgPath, {});
@@ -8716,8 +8773,10 @@ async function main() {
   }
   if (config.offers && ctToken) {
     let res = { slabs: [], cards: [], sets: {} };
+    const left = 12.5 - (Date.now() - BEGAN) / 6e4, minutes = Math.min(config.offers.minutes || 6, left);
     try {
-      res = await saveOffers({ ...config.offers, token: ctToken, baseUrl: ctBase, games: Object.keys(games), out: OUT, today, log });
+      if (left < 0.5) throw new Error("no time left tonight");
+      res = await saveOffers({ ...config.offers, minutes, token: ctToken, baseUrl: ctBase, games: Object.keys(games), out: OUT, today, log });
     } catch (e) {
       log("offers skipped:", e.message);
     }
@@ -8765,6 +8824,7 @@ export {
   expansionLabels,
   findImages,
   gamesFor,
+  japaneseOnes,
   main,
   pagesOf,
   parseGuide,
