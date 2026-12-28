@@ -1,7 +1,7 @@
 // sleeved price robot
 // robot/update.src.mjs
-import fs5 from "node:fs";
-import path5 from "node:path";
+import fs8 from "node:fs";
+import path8 from "node:path";
 
 // src/core/model.js
 var GAME_ORDER = ["riftbound", "onepiece", "dragonball", "lorcana", "pokemon", "cyberpunk", "magic", "yugioh", "other"];
@@ -66,6 +66,250 @@ function cmLangKey(p, lang2) {
   const L = String(lang2 || p && p.lang || "").trim().toUpperCase();
   if (!base || !L || !CARD_LANGS[L]) return null;
   return `${base}:${L}`;
+}
+
+// src/core/catalog.js
+var LANG_LABEL_RES = [
+  ["ZH", /\bchinese\b(?!\s+new\s+year)|\bs-ch\b|\bt-ch\b/i],
+  ["KO", /\bkorean\b/i],
+  ["JP", /\bjapanese\b|\bjapan\b|\basia\s+region\s+lega?l?\b|\bjp\b|\bjpn\b/i],
+  ["TH", /\bthai\b|\bthailand\b/i],
+  ["ID", /\bindonesian\b|\bid\/th\b/i],
+  ["FR", /\bfrench(?:\s+exclusive|\s+edition)?\b|\(fr\)/i],
+  ["DE", /\bgerman(?:\s+exclusive|\s+edition)?\b|\(de\)/i],
+  ["IT", /\bitalian(?:\s+exclusive|\s+edition)?\b|\(it\)/i],
+  ["ES", /\bspanish(?:\s+exclusive|\s+edition)?\b|\(es\)/i],
+  ["PT", /\bportuguese(?:\s+exclusive|\s+edition)?\b|\(pt\)/i]
+];
+var IMG_LANG_PREFIX = [
+  ["JP", /^0:ja\//i],
+  ["ZH", /^0:zh-/i],
+  ["KO", /^0:ko\//i],
+  ["TH", /^0:th\//i],
+  ["ID", /^0:id\//i]
+];
+var ASIAN_LANGS = /* @__PURE__ */ new Set(["JP", "ZH", "KO", "TH", "ID"]);
+function detectImgLang(imgCode) {
+  const s = String(imgCode || "");
+  if (!s) return "";
+  for (const [code, re] of IMG_LANG_PREFIX) if (re.test(s)) return code;
+  return "";
+}
+function detectTextLang(text2) {
+  const s = String(text2 || "");
+  if (!s) return "";
+  if (/\bnon-?english\b/i.test(s)) return "NON_EN";
+  for (const [code, re] of LANG_LABEL_RES) if (re.test(s)) return code;
+  return "";
+}
+var langsOf = /* @__PURE__ */ new WeakMap();
+function inferExpLangs(cat) {
+  if (!cat) return {};
+  if (!langsOf.has(cat)) langsOf.set(cat, workOutExpLangs(cat));
+  return langsOf.get(cat);
+}
+function workOutExpLangs(cat) {
+  const out = { ...cat && cat.expLang || {} };
+  if (!cat || !Array.isArray(cat.rows)) return out;
+  const exp = cat.exp || {};
+  const counts = /* @__PURE__ */ new Map();
+  for (const r of cat.rows) {
+    if (!r || r[3] !== 0) continue;
+    const eid = String(r[2] ?? 0);
+    if (out[eid]) continue;
+    const il = detectImgLang(r[7]);
+    if (!il && !(r[7] && /^0:en\//i.test(String(r[7])))) continue;
+    let c = counts.get(eid);
+    if (!c) {
+      c = { total: 0, langs: {} };
+      counts.set(eid, c);
+    }
+    c.total++;
+    const key = il || "EN";
+    c.langs[key] = (c.langs[key] || 0) + 1;
+  }
+  for (const [eid, label] of Object.entries(exp)) {
+    if (out[eid]) continue;
+    const tl = detectTextLang(label);
+    if (tl && tl !== "NON_EN") out[eid] = tl;
+  }
+  for (const [eid, c] of counts) {
+    if (out[eid] || c.total < 2) continue;
+    for (const [code, n] of Object.entries(c.langs)) {
+      if (ASIAN_LANGS.has(code) && n / c.total >= 0.5) {
+        out[eid] = code;
+        break;
+      }
+    }
+  }
+  return out;
+}
+function detectRowLang(row, expLabel = "", expLangCode = "") {
+  const name = row && row[1] ? String(row[1]) : "";
+  const single = row && row[3] === 0;
+  if (single && expLangCode) return expLangCode;
+  const nameTag = detectTextLang(name);
+  if (nameTag) return nameTag;
+  if (expLangCode) return expLangCode === "ALL" ? "EU" : expLangCode;
+  const imgTag = detectImgLang(row && row[7]);
+  if (imgTag) return imgTag;
+  const expTag = detectTextLang(expLabel);
+  if (expTag) return expTag;
+  return "EU";
+}
+function rowMatchesLangFilter(rowLang, filterLang) {
+  if (!filterLang || rowLang === "ALL") return true;
+  if (filterLang === "NON_EN") return rowLang !== "EU" && rowLang !== "EN";
+  if (ASIAN_LANGS.has(filterLang)) return rowLang === filterLang || rowLang === "NON_EN";
+  if (filterLang === "EN") return rowLang === "EU" || rowLang === "EN";
+  return rowLang === "EU" || rowLang === filterLang;
+}
+var IT_EN_PHRASES = [
+  // Multi-word product & set phrases
+  ["set allenatore fuoriclasse", "elite trainer box"],
+  ["allenatore fuoriclasse", "elite trainer box"],
+  ["scatola di bustine", "booster box"],
+  ["box di bustine", "booster box"],
+  ["box bustine", "booster box"],
+  ["mazzo precostruito", "preconstructed deck"],
+  ["mazzo introduttivo", "starter deck"],
+  ["mazzo tematico", "theme deck"],
+  ["mazzo campione", "champion deck"],
+  ["mini lattina", "mini tin"],
+  ["set completo", "complete sets"],
+  ["ordini del capo", "boss s orders"],
+  ["ricerca accademica", "professor s research"],
+  ["caramella rara", "rare candy"],
+  ["mega ball", "great ball"],
+  // Popular Pokémon IT -> EN set aliases (instant fallback before/alongside expIt)
+  ["evoluzioni prismatiche", "prismatic evolutions"],
+  ["scintille folgoranti", "surging sparks"],
+  ["crepuscolo mascherato", "twilight masquerade"],
+  ["evoluzioni a paldea", "paldea evolved"],
+  ["voltaggio sfolgorante", "vivid voltage"],
+  ["lucentezza siderale", "astral radiance"],
+  ["legami inossidabili", "unbroken bonds"],
+  ["ossidiana infuocata", "obsidian flames"],
+  ["rivali predestinati", "destined rivals"],
+  ["scarlatto e violetto", "scarlet violet"],
+  ["equilibrio perfetto", "perfect order"],
+  ["paradosso temporale", "paradox rift"],
+  ["destini splendenti", "shining fates"],
+  ["tempesta argentata", "silver tempest"],
+  ["gioco di squadra", "team up"],
+  ["destini di paldea", "paldean fates"],
+  ["evoluzioni eteree", "evolving skies"],
+  ["destino sfuggente", "hidden fates"],
+  ["segreto fiabesco", "shrouded fable"],
+  ["avventure insieme", "journey together"],
+  ["sintonia mentale", "unified minds"],
+  ["forze temporali", "temporal forces"],
+  ["30 anniversario", "30th celebration"],
+  ["fragore ribelle", "rebel clash"],
+  ["origine perduta", "lost origin"],
+  ["corona astrale", "stellar crown"],
+  ["astri lucenti", "brilliant stars"],
+  ["colpo fusione", "fusion strike"],
+  ["regno glaciale", "chilling reign"],
+  ["stili di lotta", "battle styles"],
+  ["fiamme oscure", "darkness ablaze"],
+  ["spada e scudo", "sword shield"],
+  ["ascesa eroica", "ascended heroes"],
+  ["caos nascente", "chaos rising"],
+  ["fulmine nero", "black bolt"],
+  ["fuoco bianco", "white flare"],
+  ["zenit regale", "crown zenith"],
+  ["sole e luna", "sun moon"],
+  ["fuoriclasse", "elite trainer box"],
+  ["buio pesto", "pitch black"],
+  ["gran festa", "celebrations"],
+  ["set base", "base set"],
+  // Single-word product / language / TCG terms
+  ["promozionali", "promo"],
+  ["promozionale", "promo"],
+  ["raccoglitore", "binder"],
+  ["minilattina", "mini tin"],
+  ["calendario", "calendar"],
+  ["collezioni", "collection"],
+  ["collezione", "collection"],
+  ["confezioni", "bundle"],
+  ["confezione", "bundle"],
+  ["giapponese", "japanese"],
+  ["pacchetti", "booster"],
+  ["pacchetto", "booster"],
+  ["valigetta", "chest"],
+  ["italiano", "italian"],
+  ["italiana", "italian"],
+  ["spagnolo", "spanish"],
+  ["spagnola", "spanish"],
+  ["francese", "french"],
+  ["tedesco", "german"],
+  ["tedesca", "german"],
+  ["coreano", "korean"],
+  ["coreana", "korean"],
+  ["inglese", "english"],
+  ["bustine", "booster"],
+  ["bustina", "booster"],
+  ["lattine", "tin"],
+  ["lattina", "tin"],
+  ["scatola", "box"],
+  ["energia", "energy"],
+  ["monete", "coin"],
+  ["moneta", "coin"],
+  ["cinese", "chinese"],
+  ["buste", "booster"],
+  ["busta", "booster"],
+  ["mazzi", "deck"],
+  ["mazzo", "deck"],
+  ["lotti", "lot"],
+  ["lotto", "lot"],
+  ["etb", "elite trainer box"],
+  ["upc", "ultra premium collection"],
+  ["sir", "special illustration rare"],
+  ["sar", "special illustration rare"],
+  ["fa", "full art"],
+  ["aa", "alternate art"],
+  ["alt art", "alternate art"]
+].sort((a, b) => b[0].length - a[0].length);
+var IT_EN_RES = IT_EN_PHRASES.map(([it, en]) => [
+  new RegExp(`\\b${it.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"),
+  en
+]);
+function rowParts(row) {
+  const full = String(row && row[1] || "").replace(/"{2,}/g, '"');
+  const attacks = (full.match(/\[([^\]]*)\]/) || [])[1] || "";
+  const noAttacks = full.replace(/\s*\[[^\]]*\]/g, "").trim();
+  if (row && row[3] === 1) return { title: noAttacks || full, number: "", detail: "", attacks: "" };
+  const tags = [...noAttacks.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]);
+  const title = noAttacks.replace(/\s*\([^)]*\)/g, "").trim() || full;
+  let number = "";
+  const detail = [];
+  for (const part of tags.join(" \xB7 ").split(" \xB7 ").map((x) => x.trim()).filter(Boolean)) {
+    if (!number && /^#?[A-Za-z]{0,5}\d{0,3}(?:-[A-Za-z]{0,3}\d{1,4}\w?|\d+\w{0,2}\*?)$/.test(part)) number = part.replace(/^#/, "");
+    else if (part.replace(/^#/, "").toLowerCase() !== number.toLowerCase()) detail.push(part.replace(/^#/, ""));
+  }
+  return { title, number, detail: detail.join(" \xB7 "), attacks: /^fusion world$/i.test(attacks) ? "" : attacks.replace(/\s*\|\s*/g, ", ") };
+}
+var MIXED_SET = "Promos and special products";
+var setOf = (row, cat) => {
+  const x = cat && cat.exp && cat.exp[row[2]] || "";
+  return x === MIXED_SET ? "" : x;
+};
+function pageOf(p, market) {
+  if (!p || !p.cm || !p.cm.id) return { page: "", sure: false };
+  const known = market && market.page && market.page[`${p.game}:${p.cm.id}`] || p.cm.lang;
+  if (known) return { page: known, sure: true };
+  const u = p.img && p.img.u || "", hint = /\/ja\//i.test(u) ? "0:ja/" : /\/zh-/i.test(u) ? "0:zh-tw/" : /\/ko\//i.test(u) ? "0:ko/" : "";
+  return { page: detectRowLang([p.cm.id, p.name || "", 0, p.kind === "sealed" ? 1 : 0, null, null, null, hint], p.set || "", ""), sure: false };
+}
+var MOSTLY_ENGLISH = /* @__PURE__ */ new Set(["onepiece", "dragonball", "riftbound", "cyberpunk"]);
+function priceFit(page, lang2, game = "") {
+  if (!page) return "";
+  const many = page === "EU" ? "west" : page === "NON_EN" ? "asia" : page === "ALL" ? "all" : "";
+  if (!lang2) return many ? "unset" : "exact";
+  if (page === lang2) return "exact";
+  if (!many || !rowMatchesLangFilter(page, lang2)) return "other";
+  return lang2 === "EN" && MOSTLY_ENGLISH.has(game) ? "near" : many;
 }
 
 // src/core/money.js
@@ -510,8 +754,8 @@ function priceAt(series, date) {
 function startPrice(b, date) {
   const s = b && b.series || [];
   if (!s.length) return null;
-  const at = priceAt(s, date), old = b.earlier || [];
-  if (at != null || !old.length) return at ?? s[0].v;
+  const at2 = priceAt(s, date), old = b.earlier || [];
+  if (at2 != null || !old.length) return at2 ?? s[0].v;
   const then = priceAt(old, date) ?? old[0].v, joined = priceAt(old, s[0].d);
   return then > 0 && joined > 0 ? s[0].v * then / joined : s[0].v;
 }
@@ -567,6 +811,13 @@ function effectiveProductLang(p, lots = []) {
   const uniq = [...new Set(active.map((l) => l.lang))];
   return uniq.length === 1 ? uniq[0] : "";
 }
+var HALF = 0.5;
+function lowIsOdd(mk) {
+  if (!mk || !Array.isArray(mk.l) || !Array.isArray(mk.t)) return false;
+  const x = [];
+  for (let i = mk.l.length - 1; i >= 0 && x.length < 7; i--) if (mk.l[i] > 0 && mk.t[i] > 0) x.push(mk.l[i] / mk.t[i]);
+  return x.length > 0 && x.sort((a, b) => a - b)[x.length >> 1] < HALF;
+}
 function buildBook(state, market, basis = "trend") {
   const book = /* @__PURE__ */ new Map();
   const manualBy = {};
@@ -583,10 +834,10 @@ function buildBook(state, market, basis = "trend") {
       set2.add(l.lang);
     }
   }
-  const readSeries = (mk) => {
+  const readSeries = (mk, low = basis === "low") => {
     const out = [];
     if (!mk || !market || !Array.isArray(market.d)) return out;
-    const main2 = basis === "low" ? mk.l : mk.t, alt = mk.t;
+    const main2 = low ? mk.l : mk.t, alt = mk.t;
     for (let i = 0; i < market.d.length; i++) {
       const v = main2 && main2[i] != null ? main2[i] : alt ? alt[i] : null;
       if (v != null) out.push({ d: market.d[i], v });
@@ -600,6 +851,8 @@ function buildBook(state, market, basis = "trend") {
     const langKey = pLang ? cmLangKey(p, pLang) : null;
     const mkBase = baseKey && market && market.p ? market.p[baseKey] : null;
     const mkLang = langKey && market && market.p ? market.p[langKey] : null;
+    const { page, sure } = pageOf(p, market), odd = basis === "low" && p.kind === "sealed" && lowIsOdd(mkBase), low = basis === "low" && !odd;
+    const oldLow = p.q && +p.q.low > 0 && !(p.kind === "sealed" && p.q.low < p.q.trend * HALF) ? +p.q.low : 0;
     let series = [], quote = null, cmQuote = null, langQuote = null, source = "none", priceLang = "", updated = null, earlier = [];
     if (p.kind !== "graded") {
       const langSeries = mkLang ? readSeries(mkLang) : [];
@@ -612,13 +865,13 @@ function buildBook(state, market, basis = "trend") {
         priceLang = pLang;
         updated = market.updated || null;
       } else if (mkBase) {
-        series = readSeries(mkBase);
+        series = readSeries(mkBase, low);
         quote = mkBase.q || null;
         cmQuote = quote;
         source = "cardmarket";
         updated = market.updated || null;
       } else if (p.q) {
-        const v = basis === "low" && p.q.low ? p.q.low : p.q.trend;
+        const v = basis === "low" && oldLow ? oldLow : p.q.trend;
         if (v != null) series.push({ d: p.q.d, v });
         quote = p.q;
         cmQuote = quote;
@@ -626,8 +879,8 @@ function buildBook(state, market, basis = "trend") {
       }
     }
     if (source !== "none") {
-      earlier = mkBase ? readSeries(mkBase) : [];
-      const seen = p.q ? +(basis !== "low" ? p.q.trend : p.cm && p.cm.foil ? 0 : p.q.low) || 0 : 0;
+      earlier = mkBase ? readSeries(mkBase, low) : [];
+      const seen = p.q ? +(!low ? p.q.trend : p.cm && p.cm.foil ? 0 : oldLow) || 0 : 0;
       if (seen > 0 && (!earlier.length || p.q.d < earlier[0].d)) earlier.unshift({ d: p.q.d, v: seen });
     }
     if (manualBy[p.id] && manualBy[p.id].length) {
@@ -645,7 +898,8 @@ function buildBook(state, market, basis = "trend") {
         if (source === "none" || p.kind === "graded") source = "manual";
       }
     }
-    book.set(p.id, { series, quote, cmQuote, langQuote, source, priceLang, updated, earlier });
+    const fit = source === "cardtrader" ? "exact" : source === "cardmarket" ? priceFit(page, pLang, p.game) : "";
+    book.set(p.id, { series, quote, cmQuote, langQuote, source, priceLang, updated, earlier, page, sure, fit, odd: odd && source === "cardmarket" && quote ? +quote.low || 0 : 0, ask: langKey && market && market.ask && market.ask[langKey] || null });
   }
   return book;
 }
@@ -1182,7 +1436,7 @@ function signalText(s, t2, money) {
 }
 function reportText(r, state, money, t2) {
   const name = (id) => ((state.members || {})[id] || {}).name || t2("Someone");
-  const day = (d) => String(d || "").split("-").reverse().slice(0, 2).map(Number).join("/");
+  const day2 = (d) => String(d || "").split("-").reverse().slice(0, 2).map(Number).join("/");
   const sign = (n) => n >= 0 ? "+" : "\u2212";
   const pc = (n) => `${sign(n)}${dec(Math.abs(n).toFixed(1), money)}%`;
   const amt = (n) => sign(n) + money(Math.abs(n));
@@ -1228,12 +1482,12 @@ function reportText(r, state, money, t2) {
   if (r.upcoming.length) {
     L.push("");
     L.push(t2("Due in the next two weeks"));
-    for (const a of r.upcoming) L.push(`  ${item(a)}, ${day(a.line.eta)}`);
+    for (const a of r.upcoming) L.push(`  ${item(a)}, ${day2(a.line.eta)}`);
   }
   if (r.overdue.length) {
     L.push("");
     L.push(t2("Overdue"));
-    for (const a of r.overdue) L.push(`  ${item(a)}, ${day(a.line.eta)}${a.order.shop ? " (" + a.order.shop + ")" : ""}`);
+    for (const a of r.overdue) L.push(`  ${item(a)}, ${day2(a.line.eta)}${a.order.shop ? " (" + a.order.shop + ")" : ""}`);
   }
   L.push("");
   if (r.settle.length) {
@@ -1278,7 +1532,6 @@ var IT = {
   "{item} goes back to your collection, still sealed.": "{item} torna in collezione, ancora sigillato.",
   "{item} goes back to your collection.": "{item} torna in collezione.",
   "{lang} copies on sale": "Copie in vendita ({lang})",
-  "{lang} price on CardTrader, {date}": "Prezzo {lang} su CardTrader, {date}",
   "{left}/{total} packs": "{left}/{total} bustine",
   "{n} \xD7 {name} leaves your collection, with what you paid for it. If you sold it or gave it away, use Sell on its page instead.": "{n} \xD7 {name} esce dalla collezione, insieme a quanto l'hai pagato. Se l'hai venduto o regalato, usa Vendi nella sua pagina.",
   "{n} \xD7, no price yet": "{n} \xD7, ancora senza prezzo",
@@ -1444,10 +1697,6 @@ var IT = {
   "Card edge, top": "Bordo carta, sopra",
   "Card out for grading": "Carta in gradazione",
   "Card to grade": "Carta da gradare",
-  "Cardmarket price, {date}": "Prezzo Cardmarket, {date}",
-  "Cardmarket price, all languages together, {date}": "Prezzo Cardmarket, tutte le lingue insieme, {date}",
-  "Cardmarket says {price} for all languages together. Enter what the {lang} one is worth, or look it up:": "Cardmarket dice {price} per tutte le lingue insieme. Inserisci quanto vale la versione {lang}, o cercala:",
-  "Cardmarket, all languages": "Cardmarket, tutte le lingue",
   "Cardmarket, local store\u2026": "Cardmarket, negozio\u2026",
   "Cards linked to it stay in the collection, but lose the link.": "Le carte collegate restano in collezione, ma perdono il collegamento.",
   "Cards per pack": "Carte per bustina",
@@ -1468,10 +1717,8 @@ var IT = {
   "changed the group settings": "ha cambiato le impostazioni del gruppo",
   "Chart": "Grafico",
   "Cheapest {lang} copy": "La pi\xF9 economica in {lang}",
-  "Cheapest {lang} copy on CardTrader, {date}": "La pi\xF9 economica in {lang} su CardTrader, {date}",
   "Cheapest copy on sale": "Copia pi\xF9 economica in vendita",
   "Cheapest on Cardmarket, {date}": "Il pi\xF9 economico su Cardmarket, {date}",
-  "Cheapest on Cardmarket, any language, {date}": "Il pi\xF9 economico su Cardmarket, qualsiasi lingua, {date}",
   "Cheapest on sale": "Il pi\xF9 economico in vendita",
   "Check {lang} on Cardmarket \u2197": "Controlla {lang} su Cardmarket \u2197",
   "Check a card's centering": "Controlla la centratura di una carta",
@@ -2096,7 +2343,6 @@ var IT = {
   "This measures centering only. Corners, edges and surface count just as much, and a photo taken at an angle gives wrong numbers. PSA limits are its published ones; BGS and CGC figures are the commonly quoted ones.": "Misura solo la centratura. Angoli, bordi e superficie contano altrettanto, e una foto scattata storta d\xE0 numeri sbagliati. I limiti PSA sono quelli pubblicati; i valori BGS e CGC sono quelli citati di solito.",
   "This order is gone": "Questo ordine non c'\xE8 pi\xF9",
   "This preview cannot reach GitHub. Sharing with your friends, automatic prices and automatic pictures work in the hosted version. See the setup guide.": "Questa anteprima non pu\xF2 raggiungere GitHub. La condivisione con gli amici, i prezzi automatici e le immagini automatiche funzionano nella versione online. Vedi la guida all'installazione.",
-  "This price mixes all languages. If the {lang} one is worth something else, enter it yourself.": "Questo prezzo mescola tutte le lingue. Se la versione {lang} vale altro, inseriscilo tu.",
   "This product is gone": "Questo prodotto non c'\xE8 pi\xF9",
   "This screen hit a problem": "Questa schermata ha avuto un problema",
   'This token can read the repository but not write to it. Give it "Contents: Read and write".': 'Questo token pu\xF2 leggere il repository ma non scriverci. Dagli "Contents: Read and write".',
@@ -2473,7 +2719,7 @@ var IT = {
   "Graded prices and other versions": "Prezzi gradate e altre versioni",
   "Everything that can come out of it, dearest first": "Tutto quello che pu\xF2 uscirne, dalla pi\xF9 cara",
   "What PSA, BGS and other copies go for": "A quanto vanno le copie PSA, BGS e le altre",
-  "Picture of something similar: there is none of this exact one yet.": "Foto simile: quella esatta non c'\xE8 ancora.",
+  "There is no picture of this exact one yet. This is something similar, or a card from it.": "La foto esatta non c'\xE8 ancora. Questa \xE8 di qualcosa di simile, o di una sua carta.",
   "The letters are its real language.": "Le lettere dicono la lingua vera.",
   "similar picture": "foto simile",
   "See the picture full size": "Vedi l'immagine a grandezza intera",
@@ -2545,14 +2791,42 @@ var IT = {
   "This needs the nightly price robot. It comes with sharing: set it up in Settings.": "Serve il robot dei prezzi notturno. Arriva con la condivisione: attivala nelle Impostazioni.",
   "Getting the releases\u2026": "Carico le uscite\u2026",
   "Nothing here yet. The list comes with the next nightly price update.": "Ancora niente. La lista arriva con il prossimo aggiornamento notturno dei prezzi.",
-  "Western releases only. Japanese, Korean and Chinese ones are left out: nobody publishes their dates for every game in a way the app could rely on.": "Solo uscite occidentali. Quelle giapponesi, coreane e cinesi non ci sono: nessuno pubblica le loro date per tutti i giochi in modo che l'app possa fidarsi.",
   "Nothing announced for this game right now.": "Per ora niente di annunciato per questo gioco.",
   "Out in the last 30 days": "Uscite negli ultimi 30 giorni",
-  "Dates are the American ones, checked again every night. In Europe something can come out a little earlier or later.": "Le date sono quelle americane, ricontrollate ogni notte. In Europa qualcosa pu\xF2 uscire un po' prima o dopo.",
   "Last checked: {date}.": "Ultimo controllo: {date}.",
   "Not checked last night: {games}.": "Non controllati stanotte: {games}.",
   "Next: {name}, {when}": "Prossima: {name}, {when}",
-  "Boxes, sets and promos of every game": "Box, set e promo di ogni gioco"
+  "Boxes, sets and promos of every game": "Box, set e promo di ogni gioco",
+  "Price of the {lang} one": "Prezzo della versione in {lang}",
+  "Price of the {page} one, not the {lang} one": "Prezzo della versione in {page}, non in {lang}",
+  "One price for all western languages": "Un prezzo unico per tutte le lingue occidentali",
+  "One price for all Asian languages": "Un prezzo unico per tutte le lingue asiatiche",
+  "One price for all languages": "Un prezzo unico per tutte le lingue",
+  "Its language is not set": "La lingua non \xE8 indicata",
+  "The cheapest {lang} one on CardTrader is {price} ({n} for sale).": "Su CardTrader la pi\xF9 economica in {lang} costa {price} ({n} in vendita).",
+  "Too few to go by, so it does not count.": "Sono troppo poche per basarsi su quelle, quindi non conta.",
+  "That is far above the usual price, so it does not count.": "\xC8 molto sopra il prezzo abituale, quindi non conta.",
+  "Cheapest on CardTrader, {date}": "Il pi\xF9 economico su CardTrader, {date}",
+  "Price on CardTrader, {date}": "Prezzo su CardTrader, {date}",
+  "Usual price on Cardmarket, {date}": "Prezzo abituale su Cardmarket, {date}",
+  "Cardmarket, several languages": "Cardmarket, pi\xF9 lingue insieme",
+  "Cardmarket has one price here for several languages. Say which language yours is, and it gets the closest price there is.": "Qui Cardmarket ha un solo prezzo per pi\xF9 lingue. Indica in che lingua \xE8 la tua e avr\xE0 il prezzo pi\xF9 vicino che c'\xE8.",
+  "Set the language": "Indica la lingua",
+  "Cardmarket does not say what the {lang} one alone is worth: it can be more or less.": "Cardmarket non dice quanto vale da sola la versione in {lang}: pu\xF2 valere di pi\xF9 o di meno.",
+  "No {lang} one is for sale on CardTrader right now.": "Su CardTrader ora non ce n'\xE8 nessuna in vendita in {lang}.",
+  "If you know its price, enter it.": "Se conosci il suo prezzo, inseriscilo.",
+  "The cheapest one is listed at {price}, less than half of that. It is probably something else, so it does not count.": "Il pi\xF9 economico \xE8 in vendita a {price}, meno della met\xE0. Probabilmente \xE8 un'altra cosa, quindi non conta.",
+  "Cardmarket has one price for several languages here, but nearly all copies are English.": "Qui Cardmarket ha un solo prezzo per pi\xF9 lingue, ma quasi tutte le copie sono in inglese.",
+  "Cheapest in each language": "La pi\xF9 economica in ogni lingua",
+  "English for Asia": "Inglese per l'Asia",
+  "out since {date}": "uscito dal {date}",
+  "In America on {date}": "In America il {date}",
+  "Every language": "Ogni lingua",
+  "Where the dates come from": "Da dove vengono le date",
+  "From the publishers' own pages where they give a day, otherwise from the American shop list. Checked again every night. A tick means two lists agree or the publisher says so.": "Dalle pagine ufficiali degli editori quando indicano un giorno, altrimenti dalla lista dei negozi americani. Si ricontrollano ogni notte. La spunta vuol dire che due liste sono d'accordo o che lo dice l'editore.",
+  "Missing, because nobody publishes the days in a way the app could rely on: Riftbound and Lorcana in Asia, Pok\xE9mon in Korea and China, Yu-Gi-Oh! in Korea.": "Mancano, perch\xE9 nessuno pubblica le date in modo affidabile per l'app: Riftbound e Lorcana in Asia, Pok\xE9mon in Corea e Cina, Yu-Gi-Oh! in Corea.",
+  "New releases": "Nuove uscite",
+  "See all": "Vedi tutto"
 };
 
 // src/core/match.js
@@ -2746,9 +3020,9 @@ function expandImg(code, cmId = null) {
     u = `https://optcgapi.com/media/static/Card_Images/${code.slice(2)}.jpg`;
     h = u;
   } else if (code.startsWith("5:")) {
-    const id = code.slice(2), at = (size) => `https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.jpg`;
-    u = at("small");
-    h = at("large");
+    const id = code.slice(2), at2 = (size) => `https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.jpg`;
+    u = at2("small");
+    h = at2("large");
   } else if (/^https:\/\//i.test(code)) {
     u = code.replace("//cardtrader.com/", "//www.cardtrader.com/");
     h = bigImg({ u });
@@ -2761,219 +3035,6 @@ function bigImg(img) {
   if (img.h) return img.h;
   return String(img.u || "").replace(/_200w\.jpg$/, "_in_1000x1000.jpg").replace(/(cardtrader\.com\/uploads\/blueprints\/image\/\d+\/)preview_/, "$1show_").replace(/^(https:\/\/assets\.tcgdex\.net\/.+)\/low\.webp$/, "$1/high.webp");
 }
-
-// src/core/catalog.js
-var LANG_LABEL_RES = [
-  ["ZH", /\bchinese\b(?!\s+new\s+year)|\bs-ch\b|\bt-ch\b/i],
-  ["KO", /\bkorean\b/i],
-  ["JP", /\bjapanese\b|\bjapan\b|\basia\s+region\s+lega?l?\b|\bjp\b|\bjpn\b/i],
-  ["TH", /\bthai\b|\bthailand\b/i],
-  ["ID", /\bindonesian\b|\bid\/th\b/i],
-  ["FR", /\bfrench(?:\s+exclusive|\s+edition)?\b|\(fr\)/i],
-  ["DE", /\bgerman(?:\s+exclusive|\s+edition)?\b|\(de\)/i],
-  ["IT", /\bitalian(?:\s+exclusive|\s+edition)?\b|\(it\)/i],
-  ["ES", /\bspanish(?:\s+exclusive|\s+edition)?\b|\(es\)/i],
-  ["PT", /\bportuguese(?:\s+exclusive|\s+edition)?\b|\(pt\)/i]
-];
-var IMG_LANG_PREFIX = [
-  ["JP", /^0:ja\//i],
-  ["ZH", /^0:zh-/i],
-  ["KO", /^0:ko\//i],
-  ["TH", /^0:th\//i],
-  ["ID", /^0:id\//i]
-];
-var ASIAN_LANGS = /* @__PURE__ */ new Set(["JP", "ZH", "KO", "TH", "ID"]);
-function detectImgLang(imgCode) {
-  const s = String(imgCode || "");
-  if (!s) return "";
-  for (const [code, re] of IMG_LANG_PREFIX) if (re.test(s)) return code;
-  return "";
-}
-function detectTextLang(text2) {
-  const s = String(text2 || "");
-  if (!s) return "";
-  if (/\bnon-?english\b/i.test(s)) return "NON_EN";
-  for (const [code, re] of LANG_LABEL_RES) if (re.test(s)) return code;
-  return "";
-}
-var langsOf = /* @__PURE__ */ new WeakMap();
-function inferExpLangs(cat) {
-  if (!cat) return {};
-  if (!langsOf.has(cat)) langsOf.set(cat, workOutExpLangs(cat));
-  return langsOf.get(cat);
-}
-function workOutExpLangs(cat) {
-  const out = { ...cat && cat.expLang || {} };
-  if (!cat || !Array.isArray(cat.rows)) return out;
-  const exp = cat.exp || {};
-  const counts = /* @__PURE__ */ new Map();
-  for (const r of cat.rows) {
-    if (!r || r[3] !== 0) continue;
-    const eid = String(r[2] ?? 0);
-    if (out[eid]) continue;
-    const il = detectImgLang(r[7]);
-    if (!il && !(r[7] && /^0:en\//i.test(String(r[7])))) continue;
-    let c = counts.get(eid);
-    if (!c) {
-      c = { total: 0, langs: {} };
-      counts.set(eid, c);
-    }
-    c.total++;
-    const key = il || "EN";
-    c.langs[key] = (c.langs[key] || 0) + 1;
-  }
-  for (const [eid, label] of Object.entries(exp)) {
-    if (out[eid]) continue;
-    const tl = detectTextLang(label);
-    if (tl && tl !== "NON_EN") out[eid] = tl;
-  }
-  for (const [eid, c] of counts) {
-    if (out[eid] || c.total < 2) continue;
-    for (const [code, n] of Object.entries(c.langs)) {
-      if (ASIAN_LANGS.has(code) && n / c.total >= 0.5) {
-        out[eid] = code;
-        break;
-      }
-    }
-  }
-  return out;
-}
-function detectRowLang(row, expLabel = "", expLangCode = "") {
-  const name = row && row[1] ? String(row[1]) : "";
-  const single = row && row[3] === 0;
-  if (single && expLangCode) return expLangCode;
-  const nameTag = detectTextLang(name);
-  if (nameTag) return nameTag;
-  if (expLangCode) return expLangCode === "ALL" ? "EU" : expLangCode;
-  const imgTag = detectImgLang(row && row[7]);
-  if (imgTag) return imgTag;
-  const expTag = detectTextLang(expLabel);
-  if (expTag) return expTag;
-  return "EU";
-}
-function rowMatchesLangFilter(rowLang, filterLang) {
-  if (!filterLang || rowLang === "ALL") return true;
-  if (filterLang === "NON_EN") return rowLang !== "EU" && rowLang !== "EN";
-  if (ASIAN_LANGS.has(filterLang)) return rowLang === filterLang || rowLang === "NON_EN";
-  if (filterLang === "EN") return rowLang === "EU" || rowLang === "EN";
-  return rowLang === "EU" || rowLang === filterLang;
-}
-var IT_EN_PHRASES = [
-  // Multi-word product & set phrases
-  ["set allenatore fuoriclasse", "elite trainer box"],
-  ["allenatore fuoriclasse", "elite trainer box"],
-  ["scatola di bustine", "booster box"],
-  ["box di bustine", "booster box"],
-  ["box bustine", "booster box"],
-  ["mazzo precostruito", "preconstructed deck"],
-  ["mazzo introduttivo", "starter deck"],
-  ["mazzo tematico", "theme deck"],
-  ["mazzo campione", "champion deck"],
-  ["mini lattina", "mini tin"],
-  ["set completo", "complete sets"],
-  ["ordini del capo", "boss s orders"],
-  ["ricerca accademica", "professor s research"],
-  ["caramella rara", "rare candy"],
-  ["mega ball", "great ball"],
-  // Popular Pokémon IT -> EN set aliases (instant fallback before/alongside expIt)
-  ["evoluzioni prismatiche", "prismatic evolutions"],
-  ["scintille folgoranti", "surging sparks"],
-  ["crepuscolo mascherato", "twilight masquerade"],
-  ["evoluzioni a paldea", "paldea evolved"],
-  ["voltaggio sfolgorante", "vivid voltage"],
-  ["lucentezza siderale", "astral radiance"],
-  ["legami inossidabili", "unbroken bonds"],
-  ["ossidiana infuocata", "obsidian flames"],
-  ["rivali predestinati", "destined rivals"],
-  ["scarlatto e violetto", "scarlet violet"],
-  ["equilibrio perfetto", "perfect order"],
-  ["paradosso temporale", "paradox rift"],
-  ["destini splendenti", "shining fates"],
-  ["tempesta argentata", "silver tempest"],
-  ["gioco di squadra", "team up"],
-  ["destini di paldea", "paldean fates"],
-  ["evoluzioni eteree", "evolving skies"],
-  ["destino sfuggente", "hidden fates"],
-  ["segreto fiabesco", "shrouded fable"],
-  ["avventure insieme", "journey together"],
-  ["sintonia mentale", "unified minds"],
-  ["forze temporali", "temporal forces"],
-  ["30 anniversario", "30th celebration"],
-  ["fragore ribelle", "rebel clash"],
-  ["origine perduta", "lost origin"],
-  ["corona astrale", "stellar crown"],
-  ["astri lucenti", "brilliant stars"],
-  ["colpo fusione", "fusion strike"],
-  ["regno glaciale", "chilling reign"],
-  ["stili di lotta", "battle styles"],
-  ["fiamme oscure", "darkness ablaze"],
-  ["spada e scudo", "sword shield"],
-  ["ascesa eroica", "ascended heroes"],
-  ["caos nascente", "chaos rising"],
-  ["fulmine nero", "black bolt"],
-  ["fuoco bianco", "white flare"],
-  ["zenit regale", "crown zenith"],
-  ["sole e luna", "sun moon"],
-  ["fuoriclasse", "elite trainer box"],
-  ["buio pesto", "pitch black"],
-  ["gran festa", "celebrations"],
-  ["set base", "base set"],
-  // Single-word product / language / TCG terms
-  ["promozionali", "promo"],
-  ["promozionale", "promo"],
-  ["raccoglitore", "binder"],
-  ["minilattina", "mini tin"],
-  ["calendario", "calendar"],
-  ["collezioni", "collection"],
-  ["collezione", "collection"],
-  ["confezioni", "bundle"],
-  ["confezione", "bundle"],
-  ["giapponese", "japanese"],
-  ["pacchetti", "booster"],
-  ["pacchetto", "booster"],
-  ["valigetta", "chest"],
-  ["italiano", "italian"],
-  ["italiana", "italian"],
-  ["spagnolo", "spanish"],
-  ["spagnola", "spanish"],
-  ["francese", "french"],
-  ["tedesco", "german"],
-  ["tedesca", "german"],
-  ["coreano", "korean"],
-  ["coreana", "korean"],
-  ["inglese", "english"],
-  ["bustine", "booster"],
-  ["bustina", "booster"],
-  ["lattine", "tin"],
-  ["lattina", "tin"],
-  ["scatola", "box"],
-  ["energia", "energy"],
-  ["monete", "coin"],
-  ["moneta", "coin"],
-  ["cinese", "chinese"],
-  ["buste", "booster"],
-  ["busta", "booster"],
-  ["mazzi", "deck"],
-  ["mazzo", "deck"],
-  ["lotti", "lot"],
-  ["lotto", "lot"],
-  ["etb", "elite trainer box"],
-  ["upc", "ultra premium collection"],
-  ["sir", "special illustration rare"],
-  ["sar", "special illustration rare"],
-  ["fa", "full art"],
-  ["aa", "alternate art"],
-  ["alt art", "alternate art"]
-].sort((a, b) => b[0].length - a[0].length);
-var IT_EN_RES = IT_EN_PHRASES.map(([it, en]) => [
-  new RegExp(`\\b${it.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"),
-  en
-]);
-var MIXED_SET = "Promos and special products";
-var setOf = (row, cat) => {
-  const x = cat && cat.exp && cat.exp[row[2]] || "";
-  return x === MIXED_SET ? "" : x;
-};
 
 // src/core/grades.js
 var COMPANIES = [
@@ -3022,16 +3083,17 @@ var gradeWorth = (g) => parseFloat(g) + (/Black|Pristine/.test(g) ? 0.1 : 0);
 // src/core/browse.js
 var rowPrice = (r) => r && (r[4] || r[6] || r[5]) || 0;
 var isBoosterBox = (r) => /\b(?:booster box|display)\b/i.test(r[1]) && !/\bcase\b|\bboxes\b|\d+x? booster box/i.test(r[1]);
+var MIN_CARDS = 5;
 var setsOf = /* @__PURE__ */ new WeakMap();
 function allSets(cat) {
   if (!cat || !Array.isArray(cat.rows)) return /* @__PURE__ */ new Map();
   if (setsOf.has(cat)) return setsOf.get(cat);
-  const langs = inferExpLangs(cat), by = /* @__PURE__ */ new Map(), at = (k, id) => cat[k] && cat[k][id] || "";
+  const langs = inferExpLangs(cat), by = /* @__PURE__ */ new Map(), at2 = (k, id) => cat[k] && cat[k][id] || "";
   for (const r of cat.rows) {
-    const id = String(r[2] ?? 0), name = at("exp", id);
+    const id = String(r[2] ?? 0), name = at2("exp", id);
     if (!name || name === MIXED_SET) continue;
     let s = by.get(id);
-    if (!s) by.set(id, s = { id, name, nameIt: at("expIt", id), code: at("expCode", id), lang: langs[id] || "EU", cards: [], sealed: [] });
+    if (!s) by.set(id, s = { id, name, nameIt: at2("expIt", id), code: at2("expCode", id), lang: langs[id] || "EU", cards: [], sealed: [] });
     (r[3] ? s.sealed : s.cards).push(r);
   }
   for (const s of by.values()) {
@@ -3042,6 +3104,26 @@ function allSets(cat) {
   const out = new Map([...by.values()].sort((a, b) => b.age - a.age).map((s) => [s.id, s]));
   setsOf.set(cat, out);
   return out;
+}
+var hasCards = (s) => !!s && s.cards.length >= MIN_CARDS;
+function contentsOf(row, cat) {
+  if (!row || !setOf(row, cat)) return null;
+  const sets = allSets(cat), own = sets.get(String(row[2]));
+  if (hasCards(own)) return own;
+  if (!own || !row[3]) return null;
+  const page = detectRowLang(row, own.name, own.lang), same2 = [...sets.values()].filter((s) => hasCards(s) && s.name === own.name);
+  return same2.find((s) => s.lang === page) || same2.find((s) => s.lang === "ALL") || null;
+}
+function sortCards(rows2, how = "value") {
+  const name = (a, b) => String(a[1]).localeCompare(String(b[1]));
+  if (how === "number") {
+    const num2 = new Map(rows2.map((r) => [r, rowParts(r).number]));
+    return [...rows2].sort((a, b) => (num2.get(a) ? 0 : 1) - (num2.get(b) ? 0 : 1) || num2.get(a).localeCompare(num2.get(b), "en", { numeric: true }) || rowPrice(a) - rowPrice(b));
+  }
+  if (how === "name") return [...rows2].sort(name);
+  if (how === "cheap") return [...rows2].sort((a, b) => (rowPrice(a) || 1e12) - (rowPrice(b) || 1e12) || name(a, b));
+  if (how === "new") return [...rows2].sort((a, b) => b[0] - a[0]);
+  return [...rows2].sort((a, b) => rowPrice(b) - rowPrice(a) || name(a, b));
 }
 var likeOf = /* @__PURE__ */ new WeakMap();
 var said = (r) => String(r[1]).toLowerCase();
@@ -3432,7 +3514,7 @@ var SIZES = [
   [/\bbooster box (?=booster box case)/g, ""]
 ];
 function boxWords(name) {
-  let s = decodeHtml(name).replace(/\(\s*[A-Z]{2,4}-20\d\d\s*\)/g, " ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\[[^\]]*(?:edition|unlimited|english|fusion world)[^\]]*\]/g, " ").replace(LANG_WORD, " ").replace(/['\u2018\u2019\u00b4`]/g, "").replace(/\bone piece(?: card game)?\b|\bdragon ball super\b|\bmagic:? the gathering\b|\byu-?gi-?oh\b/g, " ").replace(/\bpre-?release\b/g, "prerelease").replace(/\bsingle[- ]pack\b/g, "1 pack").replace(/\bset boosters?\b/g, "setbooster booster").replace(/\belite trainer box\b/g, "etb").replace(/\bfat pack(?: bundle)?\b/g, "fatpack").replace(/\bbooster (?:packs? box|packs? display|display box|display)\b/g, "booster box").replace(/\bbooster packs?\b/g, "booster");
+  let s = decodeHtml(name).replace(/\(\s*[A-Z]{2,4}-20\d\d\s*\)/g, " ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\[[^\]]*(?:edition|unlimited|english|fusion world)[^\]]*\]/g, " ").replace(LANG_WORD, " ").replace(/['\u2018\u2019\u00b4`]/g, "").replace(/\bnon-?foil(?: edition)?\b/g, " ").replace(/^(secret lair drop)(?: series)?:(?:.*?\bsuperdrop\b[^:]*?(?::| - ))?/, "$1 ").replace(/\bone piece(?: card game)?\b|\bdragon ball super\b|\bmagic:? the gathering\b|\byu-?gi-?oh\b/g, " ").replace(/\bpre-?release\b/g, "prerelease").replace(/\bsingle[- ]pack\b/g, "1 pack").replace(/\bset boosters?\b/g, "setbooster booster").replace(/\belite trainer box\b/g, "etb").replace(/\bfat pack(?: bundle)?\b/g, "fatpack").replace(/\bbooster (?:packs? box|packs? display|display box|display)\b/g, "booster box").replace(/\bbooster packs?\b/g, "booster");
   for (const [re, to] of SIZES) s = s.replace(re, to);
   return [...new Set(s.replace(/\b(?:volume|vol)\s*\.?\s*0*(\d+)\b/g, "vol$1").replace(/\b(op|eb|st|bt|fb|fs|sv|prb|sb|tb|gc|dp)[- ]0*(\d{1,3})\b/g, "$1$2").split(/[^a-z0-9]+/).map((w) => NUMBERS[w] || w.replace(/^0+(?=\d)/, "")).map((w) => w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w).filter((w) => w && !EMPTY.has(w)))];
 }
@@ -3547,6 +3629,8 @@ function findBoxes(cat, { west, asia = null, known = {} }) {
 }
 var typeOf = (r) => {
   const s = boxWords(r[1]), has = (w) => s.includes(w);
+  if (has("coin")) return "coin";
+  if (s.some((w) => w !== "case" && APART.has(w))) return "other";
   if (has("etb")) return "etb";
   if (has("case")) return "case";
   if (has("tin")) return "tin";
@@ -3557,7 +3641,7 @@ var typeOf = (r) => {
   if (has("booster")) return "booster";
   return has("box") || has("collection") ? "gift" : "other";
 };
-var INSTEAD = { box: ["box", "etb", "bundle", "booster"], case: ["case", "box", "etb", "booster"], booster: ["booster", "blister", "box"], etb: ["etb", "box", "gift"], bundle: ["bundle", "box", "booster"], blister: ["blister", "booster"], gift: ["gift", "etb", "box"], tin: ["tin"], deck: ["deck"], other: [] };
+var INSTEAD = { box: ["box", "etb", "bundle", "booster"], case: ["case", "box", "etb", "booster"], booster: ["booster", "blister", "box"], etb: ["etb", "box", "gift"], bundle: ["bundle", "box", "booster"], blister: ["blister", "booster"], gift: ["gift", "etb", "box"], tin: ["tin"], deck: ["deck"], coin: ["coin"], other: [] };
 function twinSets(cat, langs = inferExpLangs(cat)) {
   const cards = /* @__PURE__ */ new Map(), holds = /* @__PURE__ */ new Map();
   for (const r of cat.rows) {
@@ -3624,6 +3708,101 @@ function likeBoxes(cat, weak = {}) {
     }
     if (!hit) hit = nearest(line.get(lineOf(r)), r);
     const code = hit ? hit[7] : weak[r[0]] && !(setOf(r, cat) && (bySet.get(String(r[2])) || []).some((x) => x[7])) ? weak[r[0]] : "";
+    if (code) {
+      like[r[0]] = code;
+      n++;
+    }
+  }
+  return n;
+}
+var allWords = (s) => nameWords(decodeHtml(s).replace(/[()[\]]/g, " ")).filter((w) => !["online", "live", "code", "card", "booster", "pack"].includes(w) && !EMPTY.has(w));
+var face = (s) => {
+  const f = decodeHtml(s).split(/ \/\/ | \/ /)[0], m = /[*\d]+\/[*\d]+/.exec(f);
+  return [f.replace(/\([^)]*\)/g, " ").toLowerCase().replace(/\btoken\b/, " ").replace(/[^a-z' -]+/g, " ").replace(/\s+/g, " ").trim(), m ? m[0] : ""];
+};
+function likeSmall(cat, us = /* @__PURE__ */ new Map()) {
+  const like = cat.like || (cat.like = {}), now = { ...cat }, small = /\b(?:token|emblem|counter)\b/i, code = /\bcode\b/i;
+  const empty = cat.rows.filter((r) => r[3] === 0 && !r[7] && (small.test(r[1]) || code.test(r[1])) && !pictureFor(r, now));
+  if (!empty.length) return 0;
+  const tokens2 = /* @__PURE__ */ new Map(), codes = [];
+  for (const r of cat.rows) if (r[3] === 0 && r[7] && small.test(r[1])) {
+    const [n2, size] = face(r[1]);
+    if (!n2) continue;
+    if (!tokens2.has(n2)) tokens2.set(n2, r);
+    const k = `${n2}|${size}`;
+    if (!tokens2.has(k)) tokens2.set(k, r);
+  }
+  for (const [id, c] of us) if (c.seen && /^code card\b/i.test(c.name)) codes.push([id, new Set(allWords(c.name))]);
+  codes.sort((a, b) => b[0] - a[0]);
+  let n = 0;
+  for (const r of empty) {
+    let pic = "";
+    if (code.test(r[1])) {
+      const set2 = setOf(r, cat) ? allWords(cat.exp && cat.exp[r[2]] || "") : [], own = allWords(r[1]);
+      let best = 0;
+      for (const [id, w] of codes) {
+        const points = 1 + (set2.length && set2.every((x) => w.has(x)) ? 4 : 0) + own.filter((x) => w.has(x)).length * 2 - w.size / 50;
+        if (points > best) {
+          best = points;
+          pic = `3:${id}`;
+        }
+      }
+    } else {
+      const [name, size] = face(r[1]);
+      pic = (name && (tokens2.get(`${name}|${size}`) || tokens2.get(name)) || [])[7] || "";
+    }
+    if (pic) {
+      like[r[0]] = pic;
+      n++;
+    }
+  }
+  return n;
+}
+var nameWords = (s) => decodeHtml(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/['\u2018\u2019]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+function likeCards(cat) {
+  const like = cat.like || (cat.like = {}), now = { ...cat };
+  const empty = cat.rows.filter((r) => r[3] === 1 && !pictureFor(r, now));
+  if (!empty.length) return 0;
+  const byName = /* @__PURE__ */ new Map();
+  for (const r of cat.rows) {
+    if (r[3] !== 0 || !r[7]) continue;
+    const w = nameWords(r[1]).join(" "), a = byName.get(w);
+    if (a) a.push(r);
+    else byName.set(w, [r]);
+  }
+  const nearest = (rows2, r) => rows2.reduce((a, x) => Math.abs(x[0] - r[0]) < Math.abs(a[0] - r[0]) ? x : a);
+  const inName = (r, among) => {
+    const s = decodeHtml(r[1]), quoted = [...s.matchAll(/"+([^"]+)"+/g)].map((m) => m[1]);
+    for (const [part, sure] of [...quoted.map((q) => [q, true]), [s, false]]) {
+      const w = nameWords(part);
+      for (let n2 = Math.min(w.length, 9); n2 > 0; n2--) for (let i = 0; i + n2 <= w.length; i++) {
+        const words = w.slice(i, i + n2);
+        let rows2 = byName.get(words.join(" "));
+        if (rows2 && among) rows2 = rows2.filter((x) => among.has(x));
+        if (rows2 && !among && !sure && cat.game === "magic") rows2 = [];
+        if (rows2 && !sure && words.filter((x) => x.length > 2 && !EMPTY.has(x)).length < 2) rows2 = cat.game === "pokemon" && words.join("").length > 3 ? rows2.filter((x) => /\[/.test(x[1])) : [];
+        if (rows2 && rows2.length) return nearest(rows2, r);
+      }
+    }
+    return null;
+  };
+  let n = 0;
+  const top = /* @__PURE__ */ new Map();
+  for (const r of empty) {
+    const set2 = setOf(r, cat) && contentsOf(r, now);
+    if (set2 && !top.has(set2)) {
+      let code2 = "";
+      for (const c of sortCards(set2.cards)) {
+        const p = pictureFor(c, now);
+        if (p) {
+          code2 = p.code;
+          break;
+        }
+      }
+      top.set(set2, code2);
+    }
+    const pack = /^(?:box|booster|case)$/.test(typeOf(r)), named = (among) => (inName(r, among) || [])[7];
+    const code = set2 && named(new Set(set2.cards)) || !pack && named() || set2 && top.get(set2) || pack && named();
     if (code) {
       like[r[0]] = code;
       n++;
@@ -4496,20 +4675,546 @@ async function enrichDragonBallCatalog(rows2, exp, { tcgcsvBase, getJson: getJso
   if (singlesEnriched || sealedMatched) log2(`dragonball enriched: ${singlesEnriched} singles, ${sealedMatched} sealed`);
 }
 
-// robot/links.js
+// robot/empty.js
 import fs from "node:fs";
 import path from "node:path";
+var HEADERS2 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
+var SOON = "1f5124202d832b67e381518ad8b86be9";
+var BOX_DAYS = 7;
+var CARD_DAYS = 40;
+var at = (id) => `https://tcgplayer-cdn.tcgplayer.com/product/${id}_200w.jpg`;
+var idOf = (code) => /^3:\d+$/.test(code || "") ? code.slice(2) : "";
+var fileOf = (hist) => path.join(hist, "nopic.json");
+function readMissing(hist) {
+  try {
+    return JSON.parse(fs.readFileSync(fileOf(hist), "utf8")) || {};
+  } catch {
+    return {};
+  }
+}
+function dropMissing(cat, missing) {
+  let n = 0;
+  for (const r of cat.rows) if (missing[idOf(r[7])]) {
+    r[7] = "";
+    n++;
+  }
+  for (const [id, code] of Object.entries(cat.like || {})) if (missing[idOf(code)]) delete cat.like[id];
+  return n;
+}
+async function checkPictures(catalogs, { hist, today: today2, log: log2, seconds = 45, get: get3 = fetch }) {
+  const missing = readMissing(hist), day2 = Math.floor(Date.parse(today2) / 864e5), box = /* @__PURE__ */ new Set(), card = /* @__PURE__ */ new Set();
+  for (const cat of catalogs.values()) {
+    for (const r of cat.rows) {
+      const id = idOf(r[7]);
+      if (id) (r[3] ? box : card).add(id);
+    }
+    for (const code of Object.values(cat.like || {})) if (idOf(code)) box.add(idOf(code));
+  }
+  const turn = (days) => (id) => +id % days === day2 % days;
+  const todo = [.../* @__PURE__ */ new Set([...[...box, ...Object.keys(missing)].filter(turn(BOX_DAYS)), ...[...card].filter(turn(CARD_DAYS))])].reverse();
+  const until = Date.now() + seconds * 1e3, found = [], all = todo.length;
+  let back = 0, failed = 0;
+  const work = async () => {
+    while (todo.length && Date.now() < until && failed < 60) {
+      const id = todo.pop();
+      try {
+        const r = await get3(at(id), { method: "HEAD", headers: HEADERS2, signal: AbortSignal.timeout(1e4) });
+        const none = r.status === 403 || r.status === 404 || r.ok && String(r.headers.get("etag")).includes(SOON);
+        if (none && !missing[id]) {
+          missing[id] = today2;
+          found.push(id);
+        } else if (r.ok && !none && missing[id]) {
+          delete missing[id];
+          back++;
+        }
+        if (!none && !r.ok) failed++;
+      } catch {
+        failed++;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 16 }, work));
+  if (found.length > 20 && found.length > (all - todo.length) / 4) {
+    log2(`picture check: ${found.length} of ${all} missing is too many to believe, nothing changed`);
+    return [];
+  }
+  if (found.length || back) fs.writeFileSync(fileOf(hist), JSON.stringify(missing));
+  log2(`picture check: ${all - todo.length} of ${all} looked at, ${found.length} not there, ${back} back, ${Object.keys(missing).length} missing in all${failed ? `, ${failed} without an answer` : ""}`);
+  return found;
+}
+
+// robot/publishers.js
+import fs2 from "node:fs";
+import path2 from "node:path";
+
+// robot/japan.json
+var japan_default = {
+  "463844": "/products/2020/images/1409_S2a_pillow_img.jpg",
+  "463849": "~/products/2020/images/1409_S2a_pillow_img.jpg",
+  "480154": "/products/2020/images/SD500_PKG_02_HONOO_image.jpg",
+  "551851": "~/assets/images/products/archive/sm/sm1-plus_l.jpeg",
+  "551956": "/assets/images/products/archive/sm/sm1-plus_l.jpeg",
+  "552036": "/assets/images/products/archive/sm/SMH_package_image_01.jpg",
+  "552041": "/assets/images/products/archive/sm/SMH_package_image_02.jpg",
+  "552046": "/assets/images/products/archive/sm/SMH_package_image_03.jpg",
+  "552051": "/assets/images/products/archive/sm/SMH_package_image_04.jpg",
+  "552056": "/assets/images/products/archive/sm/SMH_package_image_05.jpg",
+  "552061": "/assets/images/products/archive/sm/SMH_package_image_06.jpg",
+  "552066": "/assets/images/products/archive/sm/SMH_package_image_08.jpg",
+  "552071": "/assets/images/products/archive/sm/SMH_package_image_09.jpg",
+  "552076": "/assets/images/products/archive/sm/SMH_package_image_11.jpg",
+  "552104": "/assets/images/products/archive/sm/SMD_pkg.jpg",
+  "552154": "~/assets/images/products/archive/xy/extend-item-xy-22.jpg",
+  "552159": "/assets/images/products/archive/xy/extend-item-xy-22.jpg",
+  "552169": "~/assets/images/products/archive/xy/extend-item-xy-21.jpg",
+  "552174": "~/assets/images/products/archive/xy/extend-item-xy-20.jpg",
+  "552179": "~/assets/images/products/archive/xy/extend-item-xy-19.jpg",
+  "552184": "~/assets/images/products/archive/xy/extend-item-xy-18.jpg",
+  "552194": "~/assets/images/products/archive/xy/extend-item-xy-16.jpg",
+  "552199": "~/assets/images/products/archive/xy/extend-item-xy-15.jpg",
+  "552204": "~/assets/images/products/archive/xy/extend-item-xy-14.jpg",
+  "552209": "~/assets/images/products/archive/xy/extend-item-xy-13.jpg",
+  "552214": "~/assets/images/products/archive/xy/extend-item-xy-12.jpg",
+  "552224": "~/assets/images/products/archive/xy/extend-item-xy-10.jpg",
+  "552229": "~/assets/images/products/archive/xy/extend-item-xy-9.jpg",
+  "552234": "~/assets/images/products/archive/xy/extend-item-xy-8.jpg",
+  "552239": "~/assets/images/products/archive/xy/extend-item-xy-6.jpg",
+  "552244": "~/assets/images/products/archive/xy/extend-item-xy-7.jpg",
+  "552249": "~/assets/images/products/archive/xy/extend-item-xy-5.jpg",
+  "552254": "~/assets/images/products/archive/xy/extend-item-xy-4.jpg",
+  "552259": "~/assets/images/products/archive/xy/extend-item-xy-3.jpg",
+  "552264": "~/assets/images/products/archive/xy/extend-item-xy-2.jpg",
+  "552269": "~/assets/images/products/archive/xy/extend-item-xy-1.jpg",
+  "552274": "/assets/images/products/archive/xy/extend-item-xy-21.jpg",
+  "552279": "/assets/images/products/archive/xy/extend-item-xy-20.jpg",
+  "552304": "/assets/images/products/archive/xy/extend-item-xy-15.jpg",
+  "552309": "/assets/images/products/archive/xy/extend-item-xy-14.jpg",
+  "552314": "/assets/images/products/archive/xy/extend-item-xy-13.jpg",
+  "552319": "/assets/images/products/archive/xy/extend-item-xy-12.jpg",
+  "552329": "/assets/images/products/archive/xy/extend-item-xy-10.jpg",
+  "552334": "/assets/images/products/archive/xy/extend-item-xy-9.jpg",
+  "552339": "/assets/images/products/archive/xy/extend-item-xy-8.jpg",
+  "552344": "/assets/images/products/archive/xy/extend-item-xy-6.jpg",
+  "552349": "/assets/images/products/archive/xy/extend-item-xy-7.jpg",
+  "552354": "/assets/images/products/archive/xy/extend-item-xy-5.jpg",
+  "552359": "/assets/images/products/archive/xy/extend-item-xy-4.jpg",
+  "552364": "/assets/images/products/archive/xy/extend-item-xy-3.jpg",
+  "552369": "/assets/images/products/archive/xy/extend-item-xy-2.jpg",
+  "552374": "/assets/images/products/archive/xy/extend-item-xy-1.jpg",
+  "552384": "/assets/images/products/archive/xy/construct-item-xy-19.jpg",
+  "552389": "/assets/images/products/archive/xy/construct-item-xy-18.jpg",
+  "552409": "/assets/images/products/archive/xy/construct-item-xy-16.jpg",
+  "552439": "/assets/images/products/archive/xy/construct-item-xy-10.jpg",
+  "552449": "/assets/images/products/archive/xy/construct-item-xy-8.jpg",
+  "552454": "/assets/images/products/archive/xy/construct-item-xy-7.jpg",
+  "552459": "/assets/images/products/archive/xy/construct-item-xy-6.jpg",
+  "552464": "/assets/images/products/archive/xy/construct-item-xy-5.jpg",
+  "562025": "~/assets/images/products/archive/bw/extend-item-bw-17.jpg",
+  "562026": "/assets/images/products/archive/bw/extend-item-bw-17.jpg",
+  "562027": "/assets/images/products/archive/bw/extend-item-bw-16.jpg",
+  "562028": "/assets/images/products/archive/bw/extend-item-bw-14.jpg",
+  "562030": "/assets/images/products/archive/bw/extend-item-bw-12.jpg",
+  "562031": "/assets/images/products/archive/bw/extend-item-bw-11.jpg",
+  "562032": "/assets/images/products/archive/bw/extend-item-bw-10.jpg",
+  "562035": "/assets/images/products/archive/bw/extend-item-bw-7.jpg",
+  "562036": "/assets/images/products/archive/bw/extend-item-bw-3.jpg",
+  "562037": "/assets/images/products/archive/bw/extend-item-bw-5.jpg",
+  "562038": "/assets/images/products/archive/bw/extend-item-bw-6.jpg",
+  "562039": "/assets/images/products/archive/bw/extend-item-bw-4.jpg",
+  "562040": "/assets/images/products/archive/bw/extend-item-bw-2.jpg",
+  "562041": "/assets/images/products/archive/bw/extend-item-bw-1.jpg",
+  "562042": "~/assets/images/products/archive/bw/extend-item-bw-16.jpg",
+  "562043": "~/assets/images/products/archive/bw/extend-item-bw-14.jpg",
+  "562045": "~/assets/images/products/archive/bw/extend-item-bw-12.jpg",
+  "562046": "~/assets/images/products/archive/bw/extend-item-bw-11.jpg",
+  "562047": "~/assets/images/products/archive/bw/extend-item-bw-10.jpg",
+  "562050": "~/assets/images/products/archive/bw/extend-item-bw-7.jpg",
+  "562051": "~/assets/images/products/archive/bw/extend-item-bw-3.jpg",
+  "562052": "~/assets/images/products/archive/bw/extend-item-bw-5.jpg",
+  "562053": "~/assets/images/products/archive/bw/extend-item-bw-6.jpg",
+  "562054": "~/assets/images/products/archive/bw/extend-item-bw-4.jpg",
+  "562055": "~/assets/images/products/archive/bw/extend-item-bw-2.jpg",
+  "562056": "~/assets/images/products/archive/bw/extend-item-bw-1.jpg",
+  "562059": "/assets/images/products/archive/bw/construct-item-bw-22.jpg",
+  "562062": "/assets/images/products/archive/bw/construct-item-bw-20.jpg",
+  "562063": "/assets/images/products/archive/bw/construct-item-bw-19.jpg",
+  "562064": "/assets/images/products/archive/bw/other-item-bw-6.jpg",
+  "562065": "/assets/images/products/archive/bw/construct-item-bw-18.jpg",
+  "562067": "/assets/images/products/archive/bw/construct-item-bw-17.jpg",
+  "562068": "/assets/images/products/archive/bw/construct-item-bw-15.jpg",
+  "562069": "/assets/images/products/archive/bw/construct-item-bw-14.jpg",
+  "562071": "/assets/images/products/archive/bw/construct-item-bw-11.jpg",
+  "562072": "/assets/images/products/archive/bw/construct-item-bw-10.jpg",
+  "562073": "/assets/images/products/archive/bw/construct-item-bw-8.jpg",
+  "562074": "/assets/images/products/archive/bw/construct-item-bw-7.jpg",
+  "562075": "/assets/images/products/archive/bw/construct-item-bw-6.jpg",
+  "562076": "/assets/images/products/archive/bw/construct-item-bw-5.jpg",
+  "565945": "/assets/images/products/archive/legend/construct-item-legend-6.jpg",
+  "565946": "/assets/images/products/archive/legend/construct-item-legend-7.jpg",
+  "565948": "/assets/images/products/archive/legend/construct-item-legend-1.jpg",
+  "565949": "/assets/images/products/archive/legend/construct-item-legend-2.jpg",
+  "565950": "/assets/images/products/archive/legend/construct-item-legend-3.jpg",
+  "565951": "/assets/images/products/archive/legend/construct-item-legend-4.jpg",
+  "565953": "~/assets/images/products/archive/legend/extend-item-legend-5.jpg",
+  "565954": "~/assets/images/products/archive/legend/extend-item-legend-4.jpg",
+  "565955": "~/assets/images/products/archive/legend/extend-item-legend-3.jpg",
+  "565956": "~/assets/images/products/archive/legend/extend-item-legend-2.jpg",
+  "565957": "~/assets/images/products/archive/legend/extend-item-legend-1.jpg",
+  "565958": "/assets/images/products/archive/legend/extend-item-legend-5.jpg",
+  "565959": "/assets/images/products/archive/legend/extend-item-legend-4.jpg",
+  "565960": "/assets/images/products/archive/legend/extend-item-legend-3.jpg",
+  "565961": "/assets/images/products/archive/legend/extend-item-legend-2.jpg",
+  "565962": "/assets/images/products/archive/legend/extend-item-legend-1.jpg",
+  "566294": "/assets/images/products/archive/dpt/extend-item-dpt-8.jpg",
+  "566295": "/assets/images/products/archive/dpt/extend-item-dpt-4.jpg",
+  "566296": "/assets/images/products/archive/dpt/extend-item-dpt-2.jpg",
+  "566297": "/assets/images/products/archive/dpt/extend-item-dpt-1.jpg",
+  "566298": "~/assets/images/products/archive/dpt/extend-item-dpt-8.jpg",
+  "566299": "~/assets/images/products/archive/dpt/extend-item-dpt-4.jpg",
+  "566300": "~/assets/images/products/archive/dpt/extend-item-dpt-2.jpg",
+  "566301": "~/assets/images/products/archive/dpt/extend-item-dpt-1.jpg",
+  "566484": "/assets/images/products/archive/dp/construct-item-dp-10.jpg",
+  "566487": "/assets/images/products/archive/dp/construct-item-dp-7.jpg",
+  "566488": "/assets/images/products/archive/dp/construct-item-dp-6.jpg",
+  "566489": "/assets/images/products/archive/dp/construct-item-dp-5.jpg",
+  "566494": "~/assets/images/products/archive/dp/extend-item-dp-9.jpg",
+  "566495": "~/assets/images/products/archive/dp/extend-item-dp-8.jpg",
+  "566496": "~/assets/images/products/archive/dp/extend-item-dp-7.jpg",
+  "566497": "~/assets/images/products/archive/dp/extend-item-dp-6.jpg",
+  "566498": "~/assets/images/products/archive/dp/extend-item-dp-5.jpg",
+  "566499": "~/assets/images/products/archive/dp/extend-item-dp-4.jpg",
+  "566501": "~/assets/images/products/archive/dp/extend-item-dp-2.jpg",
+  "566502": "~/assets/images/products/archive/dp/extend-item-dp-1.jpg",
+  "566503": "/assets/images/products/archive/dp/extend-item-dp-9.jpg",
+  "566504": "/assets/images/products/archive/dp/extend-item-dp-8.jpg",
+  "566505": "/assets/images/products/archive/dp/extend-item-dp-7.jpg",
+  "566507": "/assets/images/products/archive/dp/extend-item-dp-5.jpg",
+  "566508": "/assets/images/products/archive/dp/extend-item-dp-4.jpg",
+  "566510": "/assets/images/products/archive/dp/extend-item-dp-2.jpg",
+  "566511": "/assets/images/products/archive/dp/extend-item-dp-1.jpg",
+  "606332": "/assets/images/products/archive/poketMonsterCardGame/extend-item-poketMonsterCardGame-5.jpg",
+  "606336": "~/assets/images/products/archive/poketMonsterCardGame/extend-item-poketMonsterCardGame-5.jpg",
+  "606734": "~/assets/images/products/archive/neo/extend-item-neo-4.jpg",
+  "606737": "/assets/images/products/archive/neo/extend-item-neo-4.jpg",
+  "650581": "~/assets/images/products/archive/e/extend-item-e-1.jpg",
+  "650582": "~/assets/images/products/archive/e/extend-item-e-3.jpg",
+  "650583": "~/assets/images/products/archive/e/extend-item-e-4.jpg",
+  "650584": "~/assets/images/products/archive/e/extend-item-e-5.jpg",
+  "650585": "~/assets/images/products/archive/e/extend-item-e-6.jpg",
+  "650586": "/assets/images/products/archive/e/extend-item-e-1.jpg",
+  "650587": "/assets/images/products/archive/e/extend-item-e-3.jpg",
+  "650588": "/assets/images/products/archive/e/extend-item-e-4.jpg",
+  "650589": "/assets/images/products/archive/e/extend-item-e-5.jpg",
+  "650590": "/assets/images/products/archive/e/extend-item-e-6.jpg",
+  "761557": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-19.jpg",
+  "761558": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-18.jpg",
+  "761559": "/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-9.jpg",
+  "761560": "~/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-9.jpg",
+  "761957": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-16.jpg",
+  "761959": "~/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-8.jpg",
+  "763462": "/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-7.jpg",
+  "763463": "~/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-7.jpg",
+  "764772": "/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-6.jpg",
+  "764774": "/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-5.jpg",
+  "764776": "/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-4.jpg",
+  "764779": "/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-3.jpg",
+  "764782": "/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-2.jpg",
+  "764786": "~/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-6.jpg",
+  "764788": "~/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-5.jpg",
+  "764789": "~/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-4.jpg",
+  "764790": "~/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-3.jpg",
+  "764791": "~/assets/images/products/archive/pokeCardGame/extend-item-pokeCardGame-2.jpg",
+  "764871": "/assets/images/products/archive/pokeCardGame/other-item-pokeCardGame-9.jpg",
+  "764872": "/assets/images/products/archive/pokeCardGame/other-item-pokeCardGame-8.jpg",
+  "764873": "/assets/images/products/archive/pokeCardGame/other-item-pokeCardGame-7.jpg",
+  "764876": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-11.jpg",
+  "764877": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-12.jpg",
+  "764878": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-10.jpg",
+  "764885": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-8.jpg",
+  "764886": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-7.jpg",
+  "764887": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-6.jpg",
+  "764888": "/assets/images/products/archive/pokeCardGame/construct-item-pokeCardGame-5.jpg",
+  "783872": "/assets/images/products/archive/adv/construct-item-adv-4.jpg",
+  "783874": "/assets/images/products/archive/adv/construct-item-adv-3.jpg",
+  "783875": "/assets/images/products/archive/adv/construct-item-adv-2.jpg",
+  "783876": "/assets/images/products/archive/adv/construct-item-adv-1.jpg",
+  "783880": "/assets/images/products/archive/adv/extend-item-adv-3.jpg",
+  "783881": "/assets/images/products/archive/adv/extend-item-adv-2.jpg",
+  "783882": "/assets/images/products/archive/adv/extend-item-adv-1.jpg",
+  "783885": "~/assets/images/products/archive/adv/extend-item-adv-3.jpg",
+  "783886": "~/assets/images/products/archive/adv/extend-item-adv-2.jpg",
+  "783887": "~/assets/images/products/archive/adv/extend-item-adv-1.jpg",
+  "794914": "/products/2024/images/svm1.png",
+  "794915": "/products/2024/images/svm2.png",
+  "794916": "/products/2024/images/svm3.png",
+  "794917": "/products/2024/images/svm4.png",
+  "794918": "/products/2024/images/svm5.png",
+  "794919": "/products/2024/images/svm6.png",
+  "794920": "/products/2024/images/svm7.png",
+  "794921": "/products/2024/images/svm8.png",
+  "794922": "/products/2024/images/svm9.png",
+  "854898": "/products/2023/images/terasutaru_kairyu-.jpg",
+  "854899": "/products/2023/images/terasutaru_yokubarisu.jpg"
+};
+
+// robot/regions.js
+var HEADERS3 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
+var plain4 = (s) => String(s || "").replace(/&amp;/g, "&").replace(/&#0?39;|&rsquo;|&#8217;|’/g, "'").replace(/&ndash;|&#8211;/g, "\u2013").replace(/&quot;/g, '"').replace(/&[a-z]+;|&#\d+;/g, " ").replace(/\s+/g, " ").trim();
+var linesOf = (html) => String(html).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, "\n").split("\n").map(plain4).filter(Boolean);
+var MONTHS = {
+  en: ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"],
+  fr: ["janvier", "f\xE9vrier", "mars", "avril", "mai", "juin", "juillet", "ao\xFBt", "septembre", "octobre", "novembre", "d\xE9cembre"]
+};
+var day = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+var monthNo = (w) => {
+  const x = String(w).toLowerCase();
+  for (const l of Object.values(MONTHS)) {
+    const i = l.findIndex((m) => m === x || x.length === 3 && m.startsWith(x));
+    if (i >= 0) return i + 1;
+  }
+  return 0;
+};
+function readDay(s) {
+  let m = /(20\d\d)\s*[./年-]\s*(\d{1,2})\s*[./月-]\s*(\d{1,2})/.exec(s);
+  if (m) return day(m[1], m[2], m[3]);
+  m = new RegExp("(\\p{L}{3,})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(20\\d\\d)", "u").exec(s);
+  if (m && monthNo(m[1])) return day(m[3], monthNo(m[1]), m[2]);
+  m = new RegExp("(\\d{1,2})(?:er)?\\s+(\\p{L}{3,})\\.?\\s+(20\\d\\d)", "u").exec(s);
+  return m && monthNo(m[2]) ? day(m[3], monthNo(m[2]), m[1]) : "";
+}
+function readRough(s) {
+  const m = /(20\d\d)年\s*(\d{1,2})月/.exec(s);
+  return m ? day(m[1], m[2], new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate()) : "";
+}
+var DATE_WORD = /^(?:release(?: date)?\b|date de sortie|発売日|發售日期)/i;
+var CODE = /[[【]([A-Z]{1,4}-?\d{1,3})[\]】]/;
+function bandaiPage(html) {
+  const lines = linesOf(html), out = [];
+  lines.forEach((l, i) => {
+    if (!DATE_WORD.test(l)) return;
+    const d = readDay(l) || readDay(lines[i + 1] || "");
+    const name = `${lines[i - 2] || ""} ${lines[i - 1] || ""}`, code = (CODE.exec(lines[i - 1] || "") || CODE.exec(name) || [])[1] || "";
+    if (d && code) out.push({ name: plain4((lines[i - 1] || "").replace(/[[【].*/, "")) || plain4((lines[i - 2] || "").replace(/[[【].*/, "")), code, d });
+  });
+  return out;
+}
+function koreanPage(html) {
+  const lines = linesOf(html), out = [];
+  lines.forEach((l, i) => {
+    const m = /^\[([A-Z]{1,3})K-?(\d{1,3})\]\s*(.*)/.exec(l), d = m && readDay(lines[i + 1] || "");
+    if (d) out.push({ name: "", code: `${m[1]}-${m[2]}`, d });
+  });
+  return out;
+}
+function konamiJapan(html) {
+  return [...String(html).matchAll(/p\[\d+\]=(\{.*?\});/g)].map((m) => {
+    const get3 = (k) => plain4((new RegExp(`"${k}":"((?:[^"\\\\]|\\\\.)*)"`).exec(m[1]) || [])[1]), url = get3("url"), when = get3("release-date"), d = readDay(when);
+    return get3("class-key") === "item" ? null : { name: get3("title").replace(/[－-]\s*(\S.*?\S)\s*[－-]$/, ": $1").replace(/\s+:/, ":"), code: /^[a-z0-9]{3,5}$/.test(url) ? url.toUpperCase() : "", d: d || readRough(when), ...d ? {} : { rough: true } };
+  }).filter((x) => x && x.d && x.name);
+}
+function konamiEurope(html) {
+  const lines = linesOf(html), i = lines.findIndex((l) => /^release date:?$/i.test(l)), d = i > 0 ? readDay(lines[i + 1] || "") : "";
+  return d ? { name: lines[i - 1], code: "", d } : null;
+}
+function pokemonJapan(json) {
+  return (json && json.products || []).map((p) => {
+    const n = plain4(p.productTitle).normalize("NFKC");
+    return { name: (/「(.+)」/.exec(n) || [])[1] || n, code: "", d: readDay(p.releaseDate || "") };
+  }).filter((x) => x.d && x.name);
+}
+var WEST_LANGS = { pokemon: ["EN", "IT", "DE", "FR", "ES"], magic: ["EN", "IT", "DE", "FR", "ES", "JP"], lorcana: ["EN", "IT", "DE", "FR"] };
+var westLangs = (game, isSet) => isSet && WEST_LANGS[game] || ["EN"];
+var SOURCES = {
+  onepiece: [
+    [["JP"], "https://www.onepiece-cardgame.com/products/", bandaiPage],
+    [["EN-ASIA"], "https://asia-en.onepiece-cardgame.com/products/", bandaiPage],
+    [["KO"], "https://onepiece-cardgame.kr/products.do", koreanPage],
+    [["FR"], "https://fr.onepiece-cardgame.com/products/", bandaiPage]
+  ],
+  dragonball: [[["JP"], "https://www.dbs-cardgame.com/fw/jp/products/", bandaiPage], [["EN-ASIA"], "https://www.dbs-cardgame.com/fw/asia-en/products/", bandaiPage]],
+  yugioh: [[["JP"], "https://www.yugioh-card.com/japan/products/", konamiJapan]],
+  pokemon: ["expansion", "construction"].map((k) => [["JP"], `https://www.pokemon-card.com/products/resultAPI.php?productType=${k}&page=1`, (t2) => pokemonJapan(JSON.parse(t2))])
+};
+async function otherRegions(game, { get: get3 = fetch, today: today2, log: log2 = () => {
+} }) {
+  const load = async (u) => {
+    const r = await get3(u, { headers: HEADERS3, signal: AbortSignal.timeout(25e3) });
+    if (!r.ok) throw new Error(`${r.status} for ${u}`);
+    return r.text();
+  };
+  const list2 = [], read = /* @__PURE__ */ new Set(), failed = /* @__PURE__ */ new Set();
+  await Promise.all((SOURCES[game] || []).map(async ([langs, url, parse]) => {
+    try {
+      const got = parse(await load(url));
+      if (!got.length) throw new Error(`nothing readable at ${url}`);
+      list2.push(...got.map((x) => ({ ...x, langs })));
+      langs.forEach((l) => read.add(l));
+    } catch (e) {
+      langs.forEach((l) => failed.add(l));
+      log2(`releases: ${game} ${langs.join("/")}: ${e.message}`);
+    }
+  }));
+  if (game === "yugioh") {
+    const langs = ["EN", "IT", "DE", "FR", "ES"];
+    try {
+      const slugs = [...new Set([...(await load("https://www.yugioh-card.com/eu/products/")).matchAll(/\/eu\/product\/([a-z0-9-]+)\//g)].map((m) => m[1]))].slice(0, 12);
+      const pages2 = (await Promise.all(slugs.map((s) => load(`https://www.yugioh-card.com/eu/product/${s}/`).then(konamiEurope).catch(() => null)))).filter((x) => x && x.d >= addDays(today2, -60));
+      if (!slugs.length) throw new Error("no products on the European page");
+      list2.push(...pages2.map((x) => ({ ...x, langs, west: true })));
+      langs.forEach((l) => read.add(l));
+    } catch (e) {
+      langs.forEach((l) => failed.add(l));
+      log2(`releases: yugioh Europe: ${e.message}`);
+    }
+  }
+  return { list: list2, read: [...read], failed: [...failed].filter((l) => !read.has(l)) };
+}
+function byDays(entries) {
+  const m = /* @__PURE__ */ new Map(), done = /* @__PURE__ */ new Set();
+  for (const { langs, d, rough } of entries) for (const l of langs) {
+    if (done.has(l)) continue;
+    done.add(l);
+    const k = `${d}|${rough ? 0 : 1}`;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(l);
+  }
+  const ORDER = ["EN", "IT", "DE", "FR", "ES", "EN-ASIA", "JP", "KO", "ZH"];
+  return [...m].map(([k, l]) => [l.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), k.split("|")[0], +k.split("|")[1]]).sort((a, b) => a[1] < b[1] ? -1 : 1);
+}
+
+// robot/publishers.js
+var HEADERS4 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
+var DAYS = 7;
+var HEAVY = 5e5;
+var codeKey = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/([A-Z])0+(?=\d)/g, "$1");
+function bandaiPictures(html, base) {
+  const out = /* @__PURE__ */ new Map();
+  for (const li of String(html).split(/<li\b/).slice(1)) {
+    const img = /data-src="([^"?]+\.(?:webp|png|jpe?g))/i.exec(li), name = plain4((/<h[34][^>]*>([\s\S]*?)<\/h[34]>/.exec(li) || [])[1]).replace(/<[^>]+>/g, ""), code = (/[[【]([A-Z]{2,4}-?\d{1,3})[\]】]/.exec(name) || [])[1];
+    if (!img || !code || /no_?image/i.test(img[1]) || !/ブースター|デッキ|booster|deck/i.test(name) || /スリーブ|ケース|マット|sleeve|playmat|case/i.test(name)) continue;
+    if (!out.has(codeKey(code))) out.set(codeKey(code), [codeKey(code), "", /デッキ|deck/i.test(name) ? "deck" : "booster", new URL(img[1], base).href]);
+  }
+  return [...out.values()];
+}
+function konamiPictures(html, base) {
+  return [...String(html).matchAll(/p\[\d+\]=(\{.*?\});/g)].map((m) => {
+    const get3 = (k) => plain4((new RegExp(`"${k}":"((?:[^"\\\\]|\\\\.)*)"`).exec(m[1]) || [])[1]), img = get3("thumbnail"), url = get3("url"), name = get3("title");
+    if (!img || /nowprinting/.test(img) || get3("class-key") === "item") return null;
+    return [/^[a-z0-9]{3,5}$/.test(url) ? codeKey(url) : "", name.normalize("NFKC"), /\bdeck\b|デッキ/i.test(name) || get3("class-key") === "structure" ? "deck" : /-box\./.test(img) || /^package/.test(img) && !/-pack\./.test(img) || /^PREMIUM PACK 202[1-9]/.test(name) ? "box" : "booster", new URL(img, base).href];
+  }).filter(Boolean);
+}
+var PAGES = {
+  onepiece: { parse: bandaiPictures, urls: ["boosters", "decks"].map((k) => `https://www.onepiece-cardgame.com/products/?subcategory=${k}&page=`) },
+  dragonball: { parse: bandaiPictures, urls: ["BoosterPack", "StarterDecks"].map((k) => `https://www.dbs-cardgame.com/fw/jp/products/?tags=${k}&page=`) },
+  yugioh: { parse: konamiPictures, urls: ["https://www.yugioh-card.com/japan/products/"] }
+};
+var fileOf2 = (hist) => path2.join(hist, "publishers.json");
+async function readPublisher(game, { hist, today: today2, log: log2 = () => {
+}, get: get3 = fetch }) {
+  const src = PAGES[game];
+  if (!src) return [];
+  let all = {};
+  try {
+    all = JSON.parse(fs2.readFileSync(fileOf2(hist), "utf8")) || {};
+  } catch {
+  }
+  const old = all[game];
+  if (old && (Date.parse(today2) - Date.parse(old.d)) / 864e5 < DAYS) return old.list;
+  const load = async (u) => {
+    const r = await get3(u, { headers: HEADERS4, signal: AbortSignal.timeout(25e3) });
+    if (!r.ok) throw new Error(`${r.status} for ${u}`);
+    return r.text();
+  };
+  try {
+    const list2 = (await Promise.all(src.urls.map(async (u) => {
+      if (!u.endsWith("page=")) return src.parse(await load(u), u);
+      const first = await load(`${u}1`), last = Math.min(8, Math.max(1, ...[...first.matchAll(/[?&;]page=(\d+)/g)].map((m) => +m[1])));
+      const rest = await Promise.all(Array.from({ length: last - 1 }, (_, i) => load(u + (i + 2))));
+      return [first, ...rest].flatMap((h) => src.parse(h, u));
+    }))).flat();
+    if (!list2.length) throw new Error("nothing readable on its page");
+    const known = new Set((old ? old.list : []).map((x) => x[3])), fine = [], todo = [...list2];
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (todo.length) {
+        const x = todo.shift();
+        if (known.has(x[3])) {
+          fine.push(x);
+          continue;
+        }
+        try {
+          const r = await get3(x[3], { method: "HEAD", headers: HEADERS4, signal: AbortSignal.timeout(15e3) });
+          if (r.ok && /^image\//.test(r.headers.get("content-type") || "") && +(r.headers.get("content-length") || 0) < HEAVY) fine.push(x);
+        } catch {
+        }
+      }
+    }));
+    all[game] = { d: today2, list: fine.sort((a, b) => a[3] < b[3] ? -1 : 1) };
+    fs2.writeFileSync(fileOf2(hist), JSON.stringify(all));
+    return all[game].list;
+  } catch (e) {
+    log2(`${game}: the publisher's page:`, e.message);
+    return old ? old.list : [];
+  }
+}
+function addPublisher(cat, list2, { west = null } = {}) {
+  const like = cat.like || (cat.like = {}), langs = inferExpLangs(cat), n = { own: 0, like: 0 }, exp = cat.exp || {}, codes = cat.expCode || {};
+  const words = (s) => boxWords(String(s)).sort().join(" "), byCode = /* @__PURE__ */ new Map(), byName = /* @__PURE__ */ new Map(), setCode = /* @__PURE__ */ new Map();
+  for (const x of list2) {
+    if (x[0]) byCode.set(x[0], byCode.has(x[0]) ? null : x);
+    if (x[1]) byName.set(words(x[1]), x);
+  }
+  for (const [e, c] of Object.entries(codes)) {
+    const k = words(exp[e]);
+    setCode.set(k, setCode.has(k) && setCode.get(k) !== codeKey(c) ? "" : codeKey(c));
+  }
+  const abroad = new Set((west ? west.boxes : []).map((b) => [...b.group].sort().join(" ")));
+  const japanese = (r) => {
+    const l = detectRowLang(["", r[1], r[2], 1], exp[r[2]] || "", langs[String(r[2])] || "");
+    return l === "JP" || l === "NON_EN";
+  };
+  const alsoJapanese = new Set(cat.rows.filter((r) => r[3] === 1 && japanese(r)).map((r) => words(exp[r[2]])));
+  for (const r of cat.rows) {
+    if (r[3] !== 1 || r[7]) continue;
+    const put = (code2, own) => {
+      if (own) {
+        r[7] = code2;
+        delete like[r[0]];
+        n.own++;
+      } else {
+        like[r[0]] = code2;
+        n.like++;
+      }
+    };
+    const fixed = cat.game === "pokemon" && japan_default[r[0]];
+    if (fixed) {
+      put(`https://www.pokemon-card.com${fixed.replace("~", "")}`, fixed[0] !== "~");
+      continue;
+    }
+    if (!list2.length || /\bcase\b|\b\d+ ?x\b|sleeved|bonus pack|binder|only\b/i.test(r[1])) continue;
+    const type = typeOf(r), set2 = words(exp[r[2]]), code = codeKey(codes[r[2]]) || setCode.get(set2);
+    if (!/^(?:booster|box|deck)$/.test(type)) continue;
+    let hit = japanese(r) ? byCode.get(code) : null;
+    if (!hit && cat.game === "yugioh" && set2 && (japanese(r) || !(abroad.has(set2) || alsoJapanese.has(set2)))) hit = byName.get(type === "deck" ? words(r[1]) : set2);
+    if (!hit || type === "deck" !== (hit[2] === "deck")) continue;
+    put(hit[3], type === hit[2]);
+  }
+  return n;
+}
+
+// robot/links.js
+import fs3 from "node:fs";
+import path3 from "node:path";
 import readline from "node:readline";
 import { Readable } from "node:stream";
 import { createGunzip } from "node:zlib";
-var HEADERS2 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)", Accept: "application/json" };
-var plain4 = (s) => String(s).replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
+var HEADERS5 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)", Accept: "application/json" };
+var plain5 = (s) => String(s).replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
 var codeOf = (s) => (String(s).match(/\(([A-Z]{1,5}\d{0,3}-\d{2,3}[A-Z]?)\b/i) || [])[1] || "";
 function fits(row, us) {
   if (!us || !us.seen) return false;
   const code = codeOf(row[1]);
   if (code && us.number && us.number.toUpperCase() !== code.toUpperCase()) return false;
-  return Math.max(coverage(plain4(row[1]), us.name), coverage(plain4(us.name), row[1])) >= 0.5;
+  return Math.max(coverage(plain5(row[1]), us.name), coverage(plain5(us.name), row[1])) >= 0.5;
 }
 function dropEmpty(rows2, usList) {
   let n = 0;
@@ -4538,7 +5243,7 @@ function fillPictures(rows2, links, usList) {
 }
 async function scryfallLinks(usList, { get: get3 = fetch } = {}) {
   const load = async (url, ms) => {
-    const r = await get3(url, { headers: HEADERS2, signal: AbortSignal.timeout(ms) });
+    const r = await get3(url, { headers: HEADERS5, signal: AbortSignal.timeout(ms) });
     if (!r.ok) throw new Error(`${r.status} for ${url}`);
     return r;
   };
@@ -4555,10 +5260,10 @@ async function scryfallLinks(usList, { get: get3 = fetch } = {}) {
   }
   return links;
 }
-var fileOf = (hist) => path.join(hist, "links.json");
+var fileOf3 = (hist) => path3.join(hist, "links.json");
 function readLinks(hist) {
   try {
-    return JSON.parse(fs.readFileSync(fileOf(hist), "utf8")) || {};
+    return JSON.parse(fs3.readFileSync(fileOf3(hist), "utf8")) || {};
   } catch {
     return {};
   }
@@ -4573,10 +5278,10 @@ function learnLinks(hist, cards, catalogs, { pics = /* @__PURE__ */ new Map(), u
   for (const [ct, , ids, us] of cards || []) {
     const pic = pics.get(ct), boxLangs = new Set((ids || []).map((id) => (empty.get(+id) || {}).lang).filter(Boolean));
     for (const id of ids || []) {
-      const at = empty.get(+id), had = links[id];
-      if (!had && !at) continue;
-      const own = pic && at && boxLangs.size < 2 && Math.max(coverage(plain4(at.r[1]), pic[1]), coverage(plain4(pic[1]), at.r[1])) >= 0.5 ? pic[0] : "";
-      const useful = us && (!at || !at.us || fits(at.r, at.us.get(us)));
+      const at2 = empty.get(+id), had = links[id];
+      if (!had && !at2) continue;
+      const own = pic && at2 && boxLangs.size < 2 && Math.max(coverage(plain5(at2.r[1]), pic[1]), coverage(plain5(pic[1]), at2.r[1])) >= 0.5 ? pic[0] : "";
+      const useful = us && (!at2 || !at2.us || fits(at2.r, at2.us.get(us)));
       const want = useful ? us : own || (typeof had === "string" ? had : us) || had;
       if (want && want !== had) {
         links[id] = want;
@@ -4584,7 +5289,7 @@ function learnLinks(hist, cards, catalogs, { pics = /* @__PURE__ */ new Map(), u
       }
     }
   }
-  if (n) fs.writeFileSync(fileOf(hist), JSON.stringify(links));
+  if (n) fs3.writeFileSync(fileOf3(hist), JSON.stringify(links));
   return n;
 }
 
@@ -4744,10 +5449,10 @@ function ctClient({ token, baseUrl = "https://api.cardtrader.com/api/v2", pause 
     return null;
   };
 }
-async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.cardtrader.com/api/v2", bpCache = {}, today: today2, log: log2 = console.log, catalogsByGame = null, baseQuotes = null }) {
+async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.cardtrader.com/api/v2", bpCache = {}, today: today2, log: log2 = console.log, catalogsByGame = null, baseQuotes = null, entries = null }) {
   if (!token) {
     log2("cardtrader: CARDTRADER_TOKEN not set, skipping per-language quotes");
-    return { quotes: {}, fetched: 0, mapped: 0 };
+    return { quotes: {}, asks: {}, fetched: 0, mapped: 0 };
   }
   const expLangsByGame = /* @__PURE__ */ new Map();
   const rowsByGameId = /* @__PURE__ */ new Map();
@@ -4784,7 +5489,7 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
       cat && cat.exp && catRow && cat.exp[catRow[2]] || p.set || "",
       expLangs && catRow && expLangs[String(catRow[2])] || ""
     );
-    if (rowLang === lang2 || rowLang === "NON_EN" && lang2 === "JP") {
+    if (rowLang === lang2) {
       log2(`cardtrader skip dedicated ${lang2} CM product: ${p.game}:${p.cm.id} (${p.name})`);
       continue;
     }
@@ -4793,8 +5498,12 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
     targetMap.set(key, { key, product: p, lang: lang2 });
   }
   const targets = [...targetMap.values()];
-  if (!targets.length) return { quotes: {}, fetched: 0, mapped: 0 };
+  if (!targets.length) return { quotes: {}, asks: {}, fetched: 0, mapped: 0 };
   const ctGet = ctClient({ token, baseUrl });
+  for (const { product: p } of targets) {
+    const ck = `${p.game}:${p.cm.id}`, e = entries && entries.get(ck);
+    if (e && (bpCache[ck] || {}).bpId !== e.id) bpCache[ck] = { bpId: e.id, tried: today2, v: BP_CACHE_VER };
+  }
   const needsDiscovery = targets.some(({ product: p }) => {
     const ck = `${p.game}:${p.cm.id}`;
     const c = bpCache[ck];
@@ -4883,7 +5592,7 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
     if (bpId) mapped++;
   }
   const mpMemo = /* @__PURE__ */ new Map();
-  const quotes = {};
+  const quotes = {}, asks = {};
   let fetched = 0;
   for (const { key, product: p, lang: lang2 } of targets) {
     const c = bpCache[`${p.game}:${p.cm.id}`];
@@ -4921,6 +5630,11 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
       if (q) usedBpId = c.altBpId;
     }
     if (q) {
+      if ((entries && entries.get(`${p.game}:${p.cm.id}`) || {}).mixed) {
+        log2(`cardtrader skip ${key}: its entry covers two versions`);
+        continue;
+      }
+      asks[key] = [q.low, q.count];
       const cmQ = baseQuotes ? baseQuotes[cmKey(p)] : null;
       if (!isReliableCtQuote(q, cmQ, lang2)) {
         log2(`cardtrader skipped inflated/thin ${key} (CT \u20AC${q.trend} x${q.count} vs CM \u20AC${cmQ && (cmQ.trend || cmQ.low) || "?"})`);
@@ -4931,12 +5645,12 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
     }
   }
   log2(`cardtrader: priced ${fetched}/${targets.length} language-specific products (${mapped} mapped)`);
-  return { quotes, fetched, mapped };
+  return { quotes, asks, fetched, mapped };
 }
 
 // robot/offers.js
-import fs2 from "node:fs";
-import path2 from "node:path";
+import fs4 from "node:fs";
+import path4 from "node:path";
 import { gzipSync } from "node:zlib";
 var GOOD = /^(mint|near\s*mint)/i;
 function pictureOf(b) {
@@ -4983,11 +5697,11 @@ function sumOffers(card, items) {
   return { rows: rows2, graded, slabs };
 }
 function setsForTonight(expansions, gameOf, nightly, today2) {
-  const day = Math.floor(Date.parse(today2) / 864e5) % 7;
+  const day2 = Math.floor(Date.parse(today2) / 864e5) % 7;
   const mine = expansions.filter((e) => gameOf.has(+e.game_id));
   const newest = (a, b) => +b.id - +a.id;
   const every = mine.filter((e) => nightly.includes(gameOf.get(+e.game_id))).sort(newest);
-  const rest = mine.filter((e) => !nightly.includes(gameOf.get(+e.game_id)) && +e.id % 7 === day).sort(newest);
+  const rest = mine.filter((e) => !nightly.includes(gameOf.get(+e.game_id)) && +e.id % 7 === day2).sort(newest);
   return [...every, ...rest];
 }
 async function saveOffers({ token, baseUrl, games = [], nightly = [], minutes = 6, pause = 250, out, today: today2, log: log2 = console.log }) {
@@ -5040,16 +5754,79 @@ async function saveOffers({ token, baseUrl, games = [], nightly = [], minutes = 
   if (stop) log2("offers: CardTrader is not answering, stopped for tonight:", stop);
   log2(`offers: ${pics.size} pictures, such as ${([...pics.values()][0] || ["none"])[0]}${pics.size ? "" : `, instead ${like.slice(0, 200)}`}`);
   const zipped = gzipSync(JSON.stringify(res), { level: 9 });
-  fs2.writeFileSync(path2.join(out, "offers.json.gz"), zipped);
+  fs4.writeFileSync(path4.join(out, "offers.json.gz"), zipped);
   const named = res.slabs.filter((x) => x[4]).length;
   log2(`offers: ${read} of ${sets.length} sets, ${res.rows.length} rows for ${new Set(res.rows.map((r) => r[0])).size} cards${failed ? `, ${failed} sets failed` : ""}, ${Math.round(zipped.length / 1024)} KB, ${res.slabs.length} graded copies (${named} with a clear grade), ${Math.round((Date.now() - t0) / 1e3)} seconds`);
   return { ...res, pics };
 }
 
-// robot/graded.js
-import fs3 from "node:fs";
-import path3 from "node:path";
+// robot/langs.js
+import fs5 from "node:fs";
+import path5 from "node:path";
 var KEEP_DAYS = 10;
+var WORTH = 1;
+function langPrices(game, res, cat, before2, today2) {
+  const byId = cat ? new Map(cat.rows.map((r) => [+r[0], r])) : /* @__PURE__ */ new Map(), langs = cat ? inferExpLangs(cat) : {};
+  const fits3 = (id, lang2) => {
+    const r = byId.get(id);
+    return rowMatchesLangFilter(detectRowLang(r, (cat.exp || {})[r[2]] || "", langs[r[2]] || ""), lang2);
+  };
+  const info = new Map(res.cards.map((c) => [c[0], c])), found = /* @__PURE__ */ new Map();
+  for (const [card, code, foil, offers, , , low] of res.rows || []) {
+    const c = info.get(card), lang2 = LANGS[code];
+    if (!c || !lang2 || !(low > 0) || (res.sets[c[1]] || [])[0] !== game) continue;
+    const pages2 = c[2].filter((id2) => byId.has(id2)), own = pages2.filter((id2) => fits3(id2, lang2));
+    if (own.length !== 1) continue;
+    const id = own[0], one = byId.get(id);
+    if (!found.has(id)) found.set(id, { s: c[1], top: 0, l: /* @__PURE__ */ new Map() });
+    const f = found.get(id), k = `${lang2}|${foil}`, x = f.l.get(k);
+    f.top = Math.max(f.top, one[3] ? WORTH : low, +one[4] || 0);
+    if (!x) f.l.set(k, [lang2, foil, low, offers]);
+    else {
+      x[2] = Math.min(x[2], low);
+      x[3] += offers;
+    }
+  }
+  const cards = {};
+  for (const [id, o] of Object.entries(before2 && before2.cards || {})) {
+    if (!res.sets[o[0]] && byId.has(+id) && (Date.parse(today2) - Date.parse(o[1])) / 864e5 <= KEEP_DAYS) cards[id] = o;
+  }
+  for (const [id, { s, top, l }] of found) if (top >= WORTH) cards[id] = [s, today2, ...[...l.values()].sort((a, b) => b[3] - a[3])];
+  return { game, updated: today2, cards };
+}
+function saveLangs({ res, catalogs, before: before2, out, today: today2, log: log2 = console.log }) {
+  const said2 = [];
+  for (const [game, cat] of catalogs) {
+    const made = langPrices(game, res, cat, before2(`langs-${game}.json`), today2), n = Object.keys(made.cards).length;
+    if (!n) continue;
+    fs5.writeFileSync(path5.join(out, `langs-${game}.json`), JSON.stringify(made));
+    said2.push(`${game} ${n}`);
+  }
+  log2(`languages: cards with a price per language: ${said2.join(", ") || "none"}`);
+}
+function entriesByNumber(offers, catalogs) {
+  const out = /* @__PURE__ */ new Map(), pageOf2 = /* @__PURE__ */ new Map();
+  if (!offers || !Array.isArray(offers.cards)) return out;
+  for (const [game, cat] of catalogs || []) {
+    const langs = inferExpLangs(cat);
+    for (const r of cat.rows) pageOf2.set(`${game}:${r[0]}`, detectRowLang(r, (cat.exp || {})[r[2]] || "", langs[r[2]] || ""));
+  }
+  for (const [id, set2, pages2] of offers.cards) {
+    const game = ((offers.sets || {})[set2] || [])[0];
+    for (const p of pages2 || []) {
+      const k = `${game}:${p}`, mine = pageOf2.get(k);
+      const mixed = pages2.some((o) => o !== p && pageOf2.has(`${game}:${o}`) && pageOf2.get(`${game}:${o}`) === mine);
+      const was = out.get(k);
+      if (!was || was.mixed && !mixed) out.set(k, { id: +id, mixed });
+    }
+  }
+  return out;
+}
+
+// robot/graded.js
+import fs6 from "node:fs";
+import path6 from "node:path";
+var KEEP_DAYS2 = 10;
 function gradedCards(game, res, cat, before2, today2) {
   const byId = cat ? new Map(cat.rows.map((r) => [+r[0], r])) : /* @__PURE__ */ new Map(), langs = cat ? inferExpLangs(cat) : {};
   const fits3 = (id, lang2) => {
@@ -5073,7 +5850,7 @@ function gradedCards(game, res, cat, before2, today2) {
   }
   const cards = {};
   for (const [id, o] of Object.entries(before2 && before2.cards || {})) {
-    if (!res.sets[o.s] && byId.has(+id) && (Date.parse(today2) - Date.parse(o.d)) / 864e5 <= KEEP_DAYS) cards[id] = o;
+    if (!res.sets[o.s] && byId.has(+id) && (Date.parse(today2) - Date.parse(o.d)) / 864e5 <= KEEP_DAYS2) cards[id] = o;
   }
   for (const [id, { s, g }] of found) cards[id] = { s, d: today2, l: [...g.values()].sort((a, b) => gradeWorth(b[1]) - gradeWorth(a[1]) || b[4] - a[4]) };
   return { game, updated: today2, cards };
@@ -5083,7 +5860,7 @@ function saveGraded({ res, catalogs, before: before2, out, today: today2, log: l
   for (const [game, cat] of catalogs) {
     const made = gradedCards(game, res, cat, before2(`graded-${game}.json`), today2), n = Object.keys(made.cards).length;
     if (!n) continue;
-    fs3.writeFileSync(path3.join(out, `graded-${game}.json`), JSON.stringify(made));
+    fs6.writeFileSync(path6.join(out, `graded-${game}.json`), JSON.stringify(made));
     said2.push(`${game} ${n}`);
   }
   log2(`graded: cards with graded copies for sale: ${said2.join(", ") || "none"}`);
@@ -5091,6 +5868,7 @@ function saveGraded({ res, catalogs, before: before2, out, today: today2, log: l
 
 // robot/published.js
 import { execFileSync } from "node:child_process";
+import { gunzipSync as gunzipSync2 } from "node:zlib";
 function lastPublished(root) {
   let ready = null;
   const git = (...a) => execFileSync("git", a, { cwd: root, maxBuffer: 1 << 28, timeout: 9e4, stdio: "pipe" });
@@ -5105,7 +5883,8 @@ function lastPublished(root) {
     }
     if (!ready) return null;
     try {
-      return JSON.parse(git("show", `${ready}:${file2}`).toString());
+      const b = git("show", `${ready}:${file2}`);
+      return JSON.parse((file2.endsWith(".gz") ? gunzipSync2(b) : b).toString());
     } catch {
       return null;
     }
@@ -5113,8 +5892,8 @@ function lastPublished(root) {
 }
 
 // robot/scan.js
-import fs4 from "node:fs";
-import path4 from "node:path";
+import fs7 from "node:fs";
+import path7 from "node:path";
 import { createHash } from "node:crypto";
 
 // src/core/fast.js
@@ -5158,7 +5937,7 @@ var file = (name, takes, gives, locals, body) => new Uint8Array([
 var start = (bytes, m) => new WebAssembly.Instance(new WebAssembly.Module(bytes), { m: { m } }).exports;
 var pages = (bytes) => new WebAssembly.Memory({ initial: Math.ceil(bytes / 65536) });
 function measuring() {
-  const load = (at) => simd(0, 0, at), plus = simd(228), times = simd(230), sums = [5, 6, 7, 8];
+  const load = (at2) => simd(0, 0, at2), plus = simd(228), times = simd(230), sums = [5, 6, 7, 8];
   const body = [
     3,
     64,
@@ -5310,11 +6089,11 @@ var Module = (() => {
     var ENVIRONMENT_IS_WORKER = typeof importScripts == "function";
     var ENVIRONMENT_IS_NODE = typeof process == "object" && typeof process.versions == "object" && typeof process.versions.node == "string";
     var scriptDirectory = "";
-    function locateFile(path6) {
+    function locateFile(path9) {
       if (Module2["locateFile"]) {
-        return Module2["locateFile"](path6, scriptDirectory);
+        return Module2["locateFile"](path9, scriptDirectory);
       }
-      return scriptDirectory + path6;
+      return scriptDirectory + path9;
     }
     var read_, readAsync, readBinary, setWindowTitle;
     if (ENVIRONMENT_IS_WEB || ENVIRONMENT_IS_WORKER) {
@@ -6672,15 +7451,15 @@ function readPng(b) {
   const n = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type];
   if (!w || !h || !n || depth === 16 || depth < 8 && type !== 0 && type !== 3) throw new Error("unsupported PNG");
   const raw = zlib2.inflateSync(Buffer.concat(data)), px = new Uint8Array(w * h * 3), bpp = Math.max(1, n * depth / 8);
-  let at = 0;
+  let at2 = 0;
   const pass = (x0, y0, dx, dy) => {
     const pw = Math.ceil((w - x0) / dx), ph = Math.ceil((h - y0) / dy);
     if (pw <= 0 || ph <= 0) return;
     const stride = Math.ceil(pw * n * depth / 8);
     let prev = new Uint8Array(stride);
     for (let y = 0; y < ph; y++) {
-      const f = raw[at++], line = new Uint8Array(raw.subarray(at, at + stride));
-      at += stride;
+      const f = raw[at2++], line = new Uint8Array(raw.subarray(at2, at2 + stride));
+      at2 += stride;
       for (let i = 0; i < stride; i++) {
         const a = i >= bpp ? line[i - bpp] : 0, u = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
         let add = 0;
@@ -6968,9 +7747,9 @@ function paint(f, quant) {
   }
   const px = new Uint8ClampedArray(f.w * f.h * 3), [Y, B, R] = f.parts;
   if (f.parts.length === 4) throw new Error("unsupported JPEG colours");
-  const at = (c, x, y) => c.out[(y * c.sy / f.my | 0) * c.bw * 8 + (x * c.sx / f.mx | 0)];
+  const at2 = (c, x, y) => c.out[(y * c.sy / f.my | 0) * c.bw * 8 + (x * c.sx / f.mx | 0)];
   for (let y = 0, o = 0; y < f.h; y++) for (let x = 0; x < f.w; x++, o += 3) {
-    const l = at(Y, x, y), cb = B ? at(B, x, y) - 128 : 0, cr = R ? at(R, x, y) - 128 : 0;
+    const l = at2(Y, x, y), cb = B ? at2(B, x, y) - 128 : 0, cr = R ? at2(R, x, y) - 128 : 0;
     px[o] = l + 1.402 * cr;
     px[o + 1] = l - 0.344136 * cb - 0.714136 * cr;
     px[o + 2] = l + 1.772 * cb;
@@ -7025,9 +7804,9 @@ function unstamped(picture) {
     return [fits2(pattern, s), s];
   }).sort((x, y) => y[0] - x[0])[0];
   if (score <= LIKELY) return small;
-  const out = Float32Array.from(px), at = (r, x, k) => ((A + r) * W + x) * 3 + k;
+  const out = Float32Array.from(px), at2 = (r, x, k) => ((A + r) * W + x) * 3 + k;
   for (let i = 0; i < a.length; i++) for (let k = 0; k < 3; k++) {
-    const o = at(i / W | 0, i % W, k);
+    const o = at2(i / W | 0, i % W, k);
     out[o] = Math.max(0, Math.min(255, (px[o] - 255 * a[i]) / (1 - Math.min(a[i], SOLID))));
   }
   for (let x = 0; x < W; x++) for (let r = 0; r < N; r++) {
@@ -7035,7 +7814,7 @@ function unstamped(picture) {
     let up = r - 1, down = r + 1;
     while (up >= 0 && a[up * W + x] > SOLID) up--;
     while (down < N && a[down * W + x] > SOLID) down++;
-    for (let k = 0; k < 3; k++) out[at(r, x, k)] = (out[at(up, x, k)] * (down - r) + out[at(down, x, k)] * (r - up)) / (down - up);
+    for (let k = 0; k < 3; k++) out[at2(r, x, k)] = (out[at2(up, x, k)] * (down - r) + out[at2(down, x, k)] * (r - up)) / (down - up);
   }
   return { w: W, h: H, ch: 3, px: out };
 }
@@ -7085,7 +7864,7 @@ async function scanNight(catalogs, o, wait = 45e3) {
         const first = o.before(`scan-${game}.json`);
         if (!first) continue;
         for (const [f, x] of [[`scan-${game}.json`, first], ...(first.more || []).map((m) => [m, o.before(m)])]) if (x) {
-          fs4.writeFileSync(path4.join(o.out, f), JSON.stringify(x));
+          fs7.writeFileSync(path7.join(o.out, f), JSON.stringify(x));
           kept += x.codes.length;
         }
       }
@@ -7106,10 +7885,10 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
   const raw = new Float32Array(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.length)), feats = CELLS_X * CELLS_Y * 3;
   const table = { dim: index.dim, mu: raw.subarray(0, feats), v: raw.subarray(feats) };
   if (raw.length !== feats * (index.dim + 1)) throw new Error("the picture data does not fit this robot");
-  const file2 = path4.join(hist, "scan.json");
+  const file2 = path7.join(hist, "scan.json");
   let mem = null;
   try {
-    mem = JSON.parse(fs4.readFileSync(file2, "utf8"));
+    mem = JSON.parse(fs7.readFileSync(file2, "utf8"));
   } catch {
   }
   mem ||= {};
@@ -7181,51 +7960,30 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
       whole.push([`scan-${game}-${createHash("sha1").update(f.p).digest("hex").slice(0, 8)}.json`, f]);
       for (const c of f.codes) loose.delete(c);
     }
-    for (const [name, f] of whole) fs4.writeFileSync(path4.join(out, name), JSON.stringify(f));
-    if (loose.size || whole.length) fs4.writeFileSync(path4.join(out, `scan-${game}.json`), JSON.stringify({ ...pack([...loose.keys()], loose, game), ...whole.length ? { more: whole.map((x) => x[0]) } : {} }));
+    for (const [name, f] of whole) fs7.writeFileSync(path7.join(out, name), JSON.stringify(f));
+    if (loose.size || whole.length) fs7.writeFileSync(path7.join(out, `scan-${game}.json`), JSON.stringify({ ...pack([...loose.keys()], loose, game), ...whole.length ? { more: whole.map((x) => x[0]) } : {} }));
     if (added || left) log2(`${game}: ${added} more cards can be scanned${left ? `, ${left} left for the next nights` : ""}`);
   }
-  fs4.writeFileSync(file2, JSON.stringify({ table: index.table, miss: missed }));
+  fs7.writeFileSync(file2, JSON.stringify({ table: index.table, miss: missed }));
 }
 
 // robot/releases.js
-var HEADERS3 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
+var HEADERS6 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
 var BACK = 30;
 var AHEAD = 700;
-var plain5 = (s) => String(s || "").replace(/&amp;/g, "&").replace(/&#0?39;|&rsquo;|’/g, "'").replace(/&ndash;|&#8211;/g, "\u2013").replace(/&quot;/g, '"').replace(/&[a-z]+;|&#\d+;/g, " ").replace(/\s+/g, " ").trim();
-var same = (s) => plain5(s).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "");
-var codeKey = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/([A-Z])0+(?=\d)/g, "$1");
+var same = (s) => plain4(s).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "");
 var daysApart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
-var MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-function readDay(s) {
-  let m = /(20\d\d)[./-](\d{1,2})[./-](\d{1,2})/.exec(s);
-  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
-  m = /([A-Z][a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)/.exec(s);
-  const k = m ? MONTHS.indexOf(m[1].toLowerCase()) : -1;
-  return k < 0 ? "" : `${m[3]}-${String(k + 1).padStart(2, "0")}-${m[2].padStart(2, "0")}`;
-}
-var linesOf = (html) => String(html).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, "\n").split("\n").map(plain5).filter(Boolean);
-function bandaiPage(html) {
-  const lines = linesOf(html), out = [];
-  lines.forEach((l, i) => {
-    if (!/^release(?: date)?\b/i.test(l)) return;
-    const d = readDay(l) || readDay(lines[i + 1] || "");
-    const name = `${lines[i - 2] || ""} ${lines[i - 1] || ""}`, code = (/[[【]([A-Z]{1,4}-?\d{1,3})[\]】]/.exec(lines[i - 1] || "") || /[[【]([A-Z]{1,4}-?\d{1,3})[\]】]/.exec(name) || [])[1] || "";
-    if (d && code) out.push({ name: plain5((lines[i - 1] || "").replace(/[[【].*/, "")) || plain5((lines[i - 2] || "").replace(/[[【].*/, "")), code, d });
-  });
-  return out;
-}
 function wizardsPage(html) {
-  const lines = linesOf(html), at = lines.findIndex((l) => /^upcoming sets$/i.test(l)), out = [];
-  for (let i = at + 1; at >= 0 && i < Math.min(lines.length - 1, at + 60); i++) {
+  const lines = linesOf(html), at2 = lines.findIndex((l) => /^upcoming sets$/i.test(l)), out = [];
+  for (let i = at2 + 1; at2 >= 0 && i < Math.min(lines.length - 1, at2 + 60); i++) {
     const d = lines[i].length < 24 && readDay(lines[i]), name = lines[i + 1];
     if (d && name.length > 3 && name.length < 90 && !readDay(name) && !/^learn more$/i.test(name)) out.push({ name: name.replace(/^Magic: The Gathering(?:®)?\s*[|–-]\s*/, ""), code: "", d, own: true });
   }
   return out;
 }
-async function second(game, get3) {
+async function second(game, get3, names = []) {
   const load = async (u) => {
-    const r = await get3(u, { headers: HEADERS3, signal: AbortSignal.timeout(3e4) });
+    const r = await get3(u, { headers: HEADERS6, signal: AbortSignal.timeout(3e4) });
     if (!r.ok) throw new Error(`${r.status} for ${u}`);
     return r;
   };
@@ -7241,11 +7999,22 @@ async function second(game, get3) {
   if (game === "yugioh") return (await (await load("https://db.ygoprodeck.com/api/v7/cardsets.php")).json()).filter((x) => x.tcg_date).map((x) => ({ name: x.set_name, code: "", d: x.tcg_date }));
   if (game === "onepiece") return bandaiPage(await (await load("https://en.onepiece-cardgame.com/products/")).text()).map((x) => ({ ...x, own: true }));
   if (game === "dragonball") return bandaiPage(await (await load("https://www.dbs-cardgame.com/fw/en/products/")).text()).map((x) => ({ ...x, own: true }));
+  if (game === "lorcana") {
+    const out = [];
+    for (const n of names) {
+      try {
+        const l = linesOf(await (await load(`https://disneylorcana.com/en/product/${plain4(n).toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}/`)).text()).find((x) => /^everywhere:/i.test(x)), d = l && readDay(l);
+        if (d) out.push({ name: n, code: "", d, own: true });
+      } catch {
+      }
+    }
+    return out;
+  }
   return [];
 }
 var isCard = (p) => (p.extendedData || []).some((e) => e.name === "Number" || e.name === "Rarity");
 var isCarton = (n) => /\bcase$/i.test(n.replace(/\s*[[(][^\])]*[\])]\s*$/, "")) && !/\b(card|deck|carrying|storage|display stand) case$/i.test(n);
-var family = (n) => plain5(n).replace(/\s*\[[^\]]*\]|\s*\([^)]*\)/g, "").replace(/\s+(?:display|booster box|booster pack|sleeved booster pack|pack|box)$/i, "").trim();
+var family = (n) => plain4(n).replace(/\s*\[[^\]]*\]|\s*\([^)]*\)/g, "").replace(/\s+(?:display|booster box|booster pack|sleeved booster pack|pack|box)$/i, "").trim();
 var calm = (n) => (/[a-z]/.test(n) ? n : n.toLowerCase().replace(/(^|[^a-z'])([a-z])/g, (m, a, b) => a + b.toUpperCase())).replace(/\s*-(\S.*\S)-$/, ": $1").replace(/(?<=[a-z\d] )(?:Of|The|And|A|In|To)\b/g, (w) => w.toLowerCase());
 var vague = (d) => /-(?:03-31|06-30|09-30|12-31|01-01)$/.test(d);
 function releasesOf({ groups, byGroup, today: today2, own = /* @__PURE__ */ new Map(), others = [] }) {
@@ -7253,7 +8022,7 @@ function releasesOf({ groups, byGroup, today: today2, own = /* @__PURE__ */ new 
   const sets = [], used = /* @__PURE__ */ new Set();
   const byCode = new Map(others.filter((x) => x.code).map((x) => [codeKey(x.code), x])), byName = new Map(others.map((x) => [same(x.name), x]));
   for (const g of groups) {
-    const gd = String(g.publishedOn || "").slice(0, 10), list2 = (byGroup.get(g.groupId) || []).map((p) => ({ p, name: plain5(p.name), d: String((p.presaleInfo || {}).releasedOn || "").slice(0, 10) }));
+    const gd = String(g.publishedOn || "").slice(0, 10), list2 = (byGroup.get(g.groupId) || []).map((p) => ({ p, name: plain4(p.name), d: String((p.presaleInfo || {}).releasedOn || "").slice(0, 10) }));
     const sealed = list2.filter((x) => !isCard(x.p) && !isCarton(x.name)), dated = sealed.filter((x) => inside(x.d));
     const main2 = inside(gd) && (gd > today2 || dated.length > sealed.length / 2);
     const item = (x, d) => [x.name, x.p.productId, x.d && inside(x.d) && x.d !== d ? x.d : "", own.get(`3:${x.p.productId}`) || 0];
@@ -7262,7 +8031,7 @@ function releasesOf({ groups, byGroup, today: today2, own = /* @__PURE__ */ new 
       for (const x of dated) n[x.d] = (n[x.d] || 0) + 1;
       const d = Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? 1 : -1))[0] || gd;
       const early = [gd, ...Object.keys(n)].filter((x) => x < d && daysApart(x, d) <= 14).sort()[0];
-      sets.push({ k: `g${g.groupId}`, n: plain5(g.name).replace(/^[A-Z]{1,4}-?\d{0,3}:\s+/, ""), c: plain5(g.abbreviation), d, sure: vague(d) && !dated.length ? 0 : 1, ...early ? { pre: early } : {}, items: sealed.map((x) => item(x, d)), cards: sealed.length ? 0 : list2.filter((x) => isCard(x.p)).length });
+      sets.push({ k: `g${g.groupId}`, n: plain4(g.name).replace(/^[A-Z]{1,4}-?\d{0,3}:\s+/, ""), c: plain4(g.abbreviation), d, sure: vague(d) && !dated.length ? 0 : 1, ...early ? { pre: early } : {}, items: sealed.map((x) => item(x, d)), cards: sealed.length ? 0 : list2.filter((x) => isCard(x.p)).length });
     } else {
       const fam = /* @__PURE__ */ new Map();
       for (const x of dated) {
@@ -7276,7 +8045,7 @@ function releasesOf({ groups, byGroup, today: today2, own = /* @__PURE__ */ new 
         (days[d] ||= []).push(k);
       }
       for (const [d, ks] of Object.entries(days)) {
-        const lots = ks.length > 4 ? [[plain5(g.name), `s${g.groupId}-${d}`, ks.flatMap((k) => fam.get(k))]] : ks.map((k) => [fam.get(k).length > 1 ? k.split("|")[0] : fam.get(k)[0].name, "", fam.get(k)]);
+        const lots = ks.length > 4 ? [[plain4(g.name), `s${g.groupId}-${d}`, ks.flatMap((k) => fam.get(k))]] : ks.map((k) => [fam.get(k).length > 1 ? k.split("|")[0] : fam.get(k)[0].name, "", fam.get(k)]);
         for (const [n, id, xs] of lots) sets.push({ k: id || `p${Math.min(...xs.map((x) => x.p.productId))}`, n, c: "", d, sure: 1, items: xs.map((x) => item(x, d)), cards: 0 });
       }
     }
@@ -7293,20 +8062,62 @@ function releasesOf({ groups, byGroup, today: today2, own = /* @__PURE__ */ new 
     } else s.alt = o.d;
   }
   for (const o of others) if (o.own && !used.has(o) && inside(o.d) && o.name) sets.push({ k: `o${codeKey(o.code) || same(o.name)}`, n: calm(o.name), c: o.code, d: o.d, sure: 2, items: [], cards: 0 });
-  return sets.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.n < b.n ? -1 : 1);
+  return sets.sort(byDay);
+}
+var byDay = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.n < b.n ? -1 : 1;
+function withRegions(game, sets, regions, { groups = [], today: today2 }) {
+  const from = addDays(today2, -BACK), to = addDays(today2, AHEAD);
+  const codes = new Map(sets.filter((s) => s.c).map((s) => [codeKey(s.c), s])), names = new Map(sets.flatMap((s) => [[same(s.n.replace(/\s*\([^)]*\)/g, "")), s], [same(s.n), s]]));
+  const english = new Map(groups.filter((g) => g.abbreviation).map((g) => [codeKey(g.abbreviation), plain4(g.name).replace(/^[A-Z]{1,4}-?\d{0,3}:\s+/, "")]));
+  for (const x of regions) if (x.code && x.langs[0] === "EN-ASIA") english.set(codeKey(x.code), english.get(codeKey(x.code)) || calm(x.name).replace(/^(?:booster pack|extra booster|premium extra booster|starter deck(?: ex)?|booster)\s*[-:]?\s*(?=\S)/i, (m) => /premium|extra|starter/i.test(m) ? m : ""));
+  const mine = /* @__PURE__ */ new Map(), alone = [];
+  for (const x of regions) {
+    const s = x.code && codes.get(codeKey(x.code)) || names.get(same(x.name));
+    if (s && daysApart(s.d, x.d) <= 400) {
+      if (!mine.has(s)) mine.set(s, []);
+      mine.get(s).push(x);
+      continue;
+    }
+    const like = alone.find((xs) => xs.some((o) => x.code && codeKey(o.code) === codeKey(x.code) || same(x.name).length > 3 && same(o.name) === same(x.name)) && daysApart(xs[0].d, x.d) <= 400);
+    if (like) like.push(x);
+    else alone.push([x]);
+  }
+  for (const s of sets) {
+    const other = mine.get(s) || [], west = other.filter((x) => x.west)[0];
+    if (west && west.d !== s.d) {
+      s.us = s.d;
+      s.d = west.d;
+    }
+    if (west) s.sure = 2;
+    s.on = byDays([...west ? [west] : [], { langs: westLangs(game, s.k[0] !== "p" && !/^s\d/.test(s.k)), d: s.d, rough: !s.sure }, ...other.filter((x) => !x.west)]);
+  }
+  const more = [];
+  for (const xs of alone) {
+    const ahead = xs.filter((x) => x.d >= from && x.d <= to);
+    if (!ahead.length) continue;
+    const k = codeKey((ahead.find((x) => x.code) || {}).code) || same(ahead[0].name) || ahead[0].name, on = byDays(ahead), first = ahead.find((x) => x.d === on[0][1]), latin = ahead.find((x) => /[a-z]{3}/i.test(x.name) && !/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(x.name));
+    const n = english.get(k) || latin && calm(latin.name) || first.name || first.code;
+    if (n) more.push({ k: `r${k}`, n, c: (ahead.find((x) => x.code) || {}).code || "", d: on[0][1], sure: on[0][2] ? 2 : 0, on, items: [], cards: 0 });
+  }
+  return { sets: sets.sort(byDay), more: more.sort(byDay) };
+}
+function keepOld(sets, more, had, langs, today2) {
+  const now = new Map([...sets, ...more].map((s) => [s.k, s]));
+  for (const o of [...(had || {}).sets || [], ...(had || {}).more || []]) {
+    const kept = (o.on || []).map(([l, d, sure]) => [l.filter((x) => langs.includes(x)), d, sure]).filter((x) => x[0].length && x[1] >= addDays(today2, -400));
+    if (!kept.length) continue;
+    const s = now.get(o.k);
+    if (s) s.on = byDays([...s.on, ...kept].map(([l, d, sure]) => ({ langs: l, d, rough: !sure })));
+    else if (o.k[0] === "r" && kept.at(-1)[1] >= addDays(today2, -BACK)) more.push({ ...o, d: kept[0][1], on: kept });
+  }
+  more.sort(byDay);
 }
 async function findReleases({ games, catalogs = /* @__PURE__ */ new Map(), before: before2 = null, today: today2, tcgcsvBase, getJson: getJson2, get: get3 = fetch, log: log2 = () => {
 } }) {
   const had = before2 && before2.games || {}, out = { updated: today2, games: {} }, said2 = [];
   for (const game of games) {
     try {
-      let others = [];
-      try {
-        others = await second(game, get3);
-      } catch (e) {
-        log2(`releases: no second list for ${game}: ${e.message}`);
-      }
-      const groups = [], byGroup = /* @__PURE__ */ new Map(), own = /* @__PURE__ */ new Map();
+      const other = otherRegions(game, { get: get3, today: today2, log: log2 }), groups = [], byGroup = /* @__PURE__ */ new Map(), own = /* @__PURE__ */ new Map();
       for (const cat of WEST_CATS[game] || []) {
         const x = await fetchTcgcsvCategory(tcgcsvBase, cat, getJson2);
         groups.push(...x.groups);
@@ -7314,15 +8125,24 @@ async function findReleases({ games, catalogs = /* @__PURE__ */ new Map(), befor
       }
       if (!groups.length) throw new Error("the US list is empty");
       for (const r of (catalogs.get(game) || { rows: [] }).rows) if (r[3] === 1 && r[7]) own.set(r[7], +r[0]);
-      const sets = releasesOf({ groups, byGroup, today: today2, own, others });
-      const old = new Map(((had[game] || {}).sets || []).map((s) => [s.k, s]));
-      for (const s of sets) {
+      let others = [];
+      const ahead = groups.filter((g) => String(g.publishedOn || "").slice(0, 10) > today2).map((g) => g.name).slice(0, 6);
+      try {
+        others = await second(game, get3, ahead);
+      } catch (e) {
+        log2(`releases: no second list for ${game}: ${e.message}`);
+      }
+      const { list: list2, read, failed } = await other;
+      const { sets, more } = withRegions(game, releasesOf({ groups, byGroup, today: today2, own, others }), list2, { groups, today: today2 });
+      if (failed.length) keepOld(sets, more, had[game], failed, today2);
+      const old = new Map([...(had[game] || {}).sets || [], ...(had[game] || {}).more || []].map((s) => [s.k, s]));
+      for (const s of [...sets, ...more]) {
         const o = old.get(s.k);
         if (o && o.d !== s.d) s.was = [o.d, today2];
         else if (o && o.was && daysApart(o.was[1], today2) <= 30) s.was = o.was;
       }
-      out.games[game] = { read: today2, sets };
-      said2.push(`${game} ${sets.filter((s) => s.d > today2).length} (${sets.filter((s) => s.d > today2 && s.sure === 2).length} confirmed)`);
+      out.games[game] = { read: today2, langs: [...new Set([...sets, ...more].flatMap((s) => s.on.flatMap((x) => x[0])).concat(read))], ...failed.length ? { failed } : {}, sets, more };
+      said2.push(`${game} ${sets.filter((s) => s.d > today2).length} (${sets.filter((s) => s.d > today2 && s.sure === 2).length} confirmed) + ${more.filter((s) => s.d > today2).length} elsewhere`);
     } catch (e) {
       log2(`releases: ${game} not read tonight: ${e.message}`);
       if (had[game]) out.games[game] = had[game];
@@ -7331,20 +8151,48 @@ async function findReleases({ games, catalogs = /* @__PURE__ */ new Map(), befor
   log2(`releases to come: ${said2.join(", ")}`);
   return out;
 }
+async function releasePictures(list2, { pubs = /* @__PURE__ */ new Map(), get: get3 = fetch, log: log2 = () => {
+} } = {}) {
+  const sets = Object.entries(list2.games).flatMap(([g, x]) => [...x.sets, ...x.more || []].map((s) => [g, s])), todo = sets.flatMap(([, s]) => s.items.filter((i) => i[1]));
+  let gone = 0, theirs = 0;
+  await Promise.all(Array.from({ length: 12 }, async () => {
+    while (todo.length) {
+      const i = todo.shift();
+      try {
+        const r = await get3(`https://tcgplayer-cdn.tcgplayer.com/product/${i[1]}_200w.jpg`, { method: "HEAD", headers: HEADERS6, signal: AbortSignal.timeout(1e4) });
+        if (r.status === 403 || r.status === 404) {
+          i[1] = 0;
+          gone++;
+        }
+      } catch {
+      }
+    }
+  }));
+  for (const [g, s] of sets) {
+    delete s.img;
+    const hit = s.c && !s.items.some((i) => i[1]) && (pubs.get(g) || []).find((x) => x[0] && x[0] === codeKey(s.c));
+    if (hit) {
+      s.img = hit[3];
+      theirs++;
+    }
+  }
+  log2(`releases: ${gone} products without a picture yet, ${theirs} sets with the publisher's`);
+  return list2;
+}
 
 // robot/update.src.mjs
 var ROOT = process.env.DATA_DIR || ".";
-var OUT = path5.join(ROOT, "_market");
-var HIST = path5.join(ROOT, "history");
+var OUT = path8.join(ROOT, "_market");
+var HIST = path8.join(ROOT, "history");
 var BASE = process.env.CM_BASE || "https://downloads.s3.cardmarket.com/productCatalog";
 var TCGCSV = process.env.TCGCSV_BASE || "https://tcgcsv.com/tcgplayer";
 var APP = process.env.APP_BASE || "https://edus1898.github.io/sleeved";
-var KEEP_DAYS2 = 400;
+var KEEP_DAYS3 = 400;
 var today = process.env.ROBOT_DATE || isoDate(/* @__PURE__ */ new Date());
 var before = lastPublished(ROOT);
 var readJson = (p, fallback) => {
   try {
-    return JSON.parse(fs5.readFileSync(p, "utf8"));
+    return JSON.parse(fs8.readFileSync(p, "utf8"));
   } catch {
     return fallback;
   }
@@ -7445,9 +8293,9 @@ function expansionLabels(sealed) {
 }
 function loadHistory() {
   const all = {};
-  if (!fs5.existsSync(HIST)) return all;
-  for (const f of fs5.readdirSync(HIST).filter((x) => /^\d{4}-\d{2}\.json$/.test(x)).sort()) {
-    const j = readJson(path5.join(HIST, f), {});
+  if (!fs8.existsSync(HIST)) return all;
+  for (const f of fs8.readdirSync(HIST).filter((x) => /^\d{4}-\d{2}\.json$/.test(x)).sort()) {
+    const j = readJson(path8.join(HIST, f), {});
     for (const key of Object.keys(j)) Object.assign(all[key] ||= {}, j[key]);
   }
   return all;
@@ -7556,8 +8404,18 @@ async function findImages(products, cache, catalogImgs = /* @__PURE__ */ new Map
   log(`pictures: looked for ${need.length}, found ${found}, ${fetched} catalogue requests`);
   return found;
 }
+function pagesOf(products, catalogs) {
+  const out = {};
+  for (const [game, cat] of catalogs) {
+    const mine = new Set(products.filter((p) => p.game === game && p.cm && p.cm.id).map((p) => +p.cm.id));
+    if (!mine.size) continue;
+    const langs = inferExpLangs(cat);
+    for (const r of cat.rows) if (mine.has(+r[0])) out[`${game}:${r[0]}`] = detectRowLang(r, (cat.exp || {})[r[2]] || "", langs[r[2]] || "");
+  }
+  return out;
+}
 function buildTracked(history, quotes, updated) {
-  const from = addDays(today, -(KEEP_DAYS2 - 1));
+  const from = addDays(today, -(KEEP_DAYS3 - 1));
   const dates = /* @__PURE__ */ new Set();
   for (const key of Object.keys(history)) for (const d2 of Object.keys(history[key])) if (d2 >= from && d2 <= today) dates.add(d2);
   const d = [...dates].sort();
@@ -7566,8 +8424,8 @@ function buildTracked(history, quotes, updated) {
   for (const key of Object.keys(history)) {
     const t2 = new Array(d.length).fill(null), l = new Array(d.length).fill(null);
     let any = false;
-    for (const [day, v] of Object.entries(history[key])) {
-      const i = idx.get(day);
+    for (const [day2, v] of Object.entries(history[key])) {
+      const i = idx.get(day2);
       if (i == null) continue;
       t2[i] = v[0] ?? null;
       l[i] = v[1] ?? null;
@@ -7621,16 +8479,16 @@ function resolveOrderImages(state, catalogsByGame, checkDate = today) {
   return out;
 }
 async function main() {
-  const config = readJson(path5.join(ROOT, "robot", "config.json"), {});
+  const config = readJson(path8.join(ROOT, "robot", "config.json"), {});
   const games = gamesFor(config);
-  const state = normalize(readJson(path5.join(ROOT, "data.json"), {}));
+  const state = normalize(readJson(path8.join(ROOT, "data.json"), {}));
   const allProducts = list(state, "products");
   const products = allProducts.filter((p) => p.cm && p.cm.id && p.kind !== "graded");
   setLang(config.language === "it" ? "it" : "en", config.language === "it" ? IT : {});
-  fs5.mkdirSync(OUT, { recursive: true });
-  fs5.mkdirSync(HIST, { recursive: true });
+  fs8.mkdirSync(OUT, { recursive: true });
+  fs8.mkdirSync(HIST, { recursive: true });
   const month = today.slice(0, 7);
-  const shardPath = path5.join(HIST, `${month}.json`);
+  const shardPath = path8.join(HIST, `${month}.json`);
   const shard = readJson(shardPath, {});
   const quotes = {};
   let priced = 0;
@@ -7697,7 +8555,7 @@ async function main() {
           try {
             const us = await usCards(game, { tcgcsvBase: TCGCSV, getJson });
             usLists.set(game, us);
-            const gone = dropEmpty(out, us);
+            const missing = readMissing(HIST), gone = dropEmpty(out, us) + dropMissing({ rows: out }, missing);
             let more = 0;
             const lists = await boxLists(game, { tcgcsvBase: TCGCSV, getJson });
             let weak = {};
@@ -7710,6 +8568,7 @@ async function main() {
               }
               const b = findBoxes({ rows: out, exp, expLang, like }, { ...lists, known });
               weak = b.weak;
+              dropMissing({ rows: out, like }, missing);
               log(`${game}: ${b.own} boxes with their own picture (${b.corrected} corrected), ${b.like} with a similar one`);
             }
             if (game === "magic") {
@@ -7721,8 +8580,12 @@ async function main() {
             }
             const links = readLinks(HIST);
             more += fillPictures(out, links, us);
-            const similar = likeBoxes({ rows: out, exp, expLang, like }, weak);
-            log(`${game}: ${similar} more boxes with a similar picture, ${out.filter((r) => r[3] === 1 && !r[7] && !like[r[0]]).length} of ${sealed.length} without any`);
+            dropMissing({ rows: out, like }, missing);
+            const pub = addPublisher({ game, rows: out, exp, expLang, expCode, like }, await readPublisher(game, { hist: HIST, today, log }), { west: lists.west });
+            if (pub.own || pub.like) log(`${game}: ${pub.own} Japanese products with the publisher's picture, ${pub.like} boxes with that of their pack`);
+            const similar = likeBoxes({ rows: out, exp, expLang, like }, weak), cards = likeCards({ game, rows: out, exp, expLang, like }), small = likeSmall({ game, rows: out, exp, expLang, like }, us);
+            if (small) log(`${game}: ${small} tokens and code cards with a similar one`);
+            log(`${game}: ${similar} more boxes with a similar picture, ${cards} with a card instead`);
             log(`${game}: ${more} more pictures by number, ${gone} that do not exist left out, ${out.filter((r) => !r[7]).length} of ${out.length} still without`);
           } catch (e) {
             log(`${game}: no more pictures tonight:`, e.message);
@@ -7741,7 +8604,7 @@ async function main() {
         if (Object.keys(expCode).length) catPayload.expCode = expCode;
         if (Object.keys(expTotal).length) catPayload.expTotal = expTotal;
         if (Object.keys(like).length) catPayload.like = like;
-        saveCatalog.set(game, () => fs5.writeFileSync(path5.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload)));
+        saveCatalog.set(game, () => fs8.writeFileSync(path8.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload)));
         saveCatalog.get(game)();
         log(`${game}: catalog with ${out.length} products`);
       }
@@ -7749,33 +8612,37 @@ async function main() {
   }
   const ctToken = process.env.CARDTRADER_TOKEN || "";
   const ctBase = process.env.CT_BASE || "https://api.cardtrader.com/api/v2";
+  let asks = null;
   if (ctToken) {
-    const bpPath = path5.join(HIST, "ct-blueprints.json");
+    const bpPath = path8.join(HIST, "ct-blueprints.json");
     const bpCache = readJson(bpPath, {});
     try {
-      const ct = await fetchCardTraderLangQuotes(state, { token: ctToken, baseUrl: ctBase, bpCache, today, log, catalogsByGame, baseQuotes: quotes });
+      const ct = await fetchCardTraderLangQuotes(state, { token: ctToken, baseUrl: ctBase, bpCache, today, log, catalogsByGame, baseQuotes: quotes, entries: entriesByNumber(before("offers.json.gz"), catalogsByGame) });
+      asks = ct.asks;
       for (const [k, q] of Object.entries(ct.quotes)) {
         quotes[k] = q;
         (shard[k] ||= {})[today] = [q.trend, q.low, null, null, null];
       }
-      fs5.writeFileSync(bpPath, JSON.stringify(bpCache));
+      fs8.writeFileSync(bpPath, JSON.stringify(bpCache));
     } catch (e) {
       log("cardtrader lookup failed:", e.message);
     }
   }
-  fs5.writeFileSync(shardPath, JSON.stringify(shard));
+  fs8.writeFileSync(shardPath, JSON.stringify(shard));
   const history = loadHistory();
   const updated = (/* @__PURE__ */ new Date()).toISOString();
   const tracked = buildTracked(history, quotes, updated);
+  tracked.page = pagesOf(allProducts, catalogsByGame);
+  if (asks) tracked.ask = asks;
   if (config.pictures !== false) {
-    const imgPath = path5.join(HIST, "images.json");
+    const imgPath = path8.join(HIST, "images.json");
     const cache = readJson(imgPath, {});
     try {
       await findImages(allProducts, cache, catalogImgs, catalogsByGame);
     } catch (e) {
       log("picture lookup failed:", e.message);
     }
-    fs5.writeFileSync(imgPath, JSON.stringify(cache));
+    fs8.writeFileSync(imgPath, JSON.stringify(cache));
     tracked.img = {};
     for (const p of allProducts) {
       const c = cache[p.id];
@@ -7794,23 +8661,35 @@ async function main() {
     const im = near && near.alike && expandImg(near.code, near.id);
     if (im) tracked.like[p.id] = im.u;
   }
-  if (config.scan !== false && !process.env.CM_BASE) {
-    try {
-      await scanNight(catalogsByGame, { app: APP, hist: HIST, out: OUT, today, log, before });
-    } catch (e) {
-      log("card scanning data skipped:", e.message);
+  if (!process.env.CM_BASE) {
+    const [gone] = await Promise.all([
+      checkPictures(catalogsByGame, { hist: HIST, today, log }).catch((e) => {
+        log("picture check skipped:", e.message);
+        return [];
+      }),
+      config.scan === false ? null : scanNight(catalogsByGame, { app: APP, hist: HIST, out: OUT, today, log, before }).catch((e) => log("card scanning data skipped:", e.message))
+    ]);
+    if (gone.length) {
+      const missing = Object.fromEntries(gone.map((id) => [id, today]));
+      for (const [game, cat] of catalogsByGame) if (dropMissing(cat, missing)) {
+        likeBoxes(cat);
+        likeCards(cat);
+        saveCatalog.get(game)();
+      }
     }
   }
   if (config.releases !== false && !process.env.CM_BASE) {
     try {
-      fs5.writeFileSync(path5.join(OUT, "releases.json"), JSON.stringify(await findReleases({ games: [...catalogsByGame.keys()], catalogs: catalogsByGame, before: before("releases.json"), today, tcgcsvBase: TCGCSV, getJson, log })));
+      const list2 = await findReleases({ games: [...catalogsByGame.keys()], catalogs: catalogsByGame, before: before("releases.json"), today, tcgcsvBase: TCGCSV, getJson, log }), pubs = /* @__PURE__ */ new Map();
+      for (const g of catalogsByGame.keys()) pubs.set(g, await readPublisher(g, { hist: HIST, today }));
+      fs8.writeFileSync(path8.join(OUT, "releases.json"), JSON.stringify(await releasePictures(list2, { pubs, log })));
     } catch (e) {
       log("releases skipped:", e.message);
     }
   }
   tracked.orderImg = resolveOrderImages(state, catalogsByGame, today);
   tracked.orderChecked = today;
-  fs5.writeFileSync(path5.join(OUT, "tracked.json"), JSON.stringify(tracked));
+  fs8.writeFileSync(path8.join(OUT, "tracked.json"), JSON.stringify(tracked));
   log(`${priced} of ${products.length} tracked products priced for ${today}`);
   const s = settings(state);
   const nf = new Intl.NumberFormat(config.language === "it" ? "it-IT" : "en-IE", { style: "currency", currency: s.currency || "EUR" });
@@ -7849,6 +8728,7 @@ async function main() {
         const cat = catalogsByGame.get(game), n = fillPictures(cat.rows, links, us);
         if (n) {
           likeBoxes(cat);
+          likeCards(cat);
           saveCatalog.get(game)();
           more += n;
         }
@@ -7856,6 +8736,11 @@ async function main() {
       log(`pictures: ${learned} new links from CardTrader, ${more} more pictures`);
     } catch (e) {
       log("picture links skipped:", e.message);
+    }
+    try {
+      saveLangs({ res, catalogs: catalogsByGame, before, out: OUT, today, log });
+    } catch (e) {
+      log("language prices skipped:", e.message);
     }
     try {
       saveGraded({ res, catalogs: catalogsByGame, before, out: OUT, today, log });
@@ -7868,7 +8753,7 @@ async function main() {
     if (failed.length === Object.keys(games).length) process.exitCode = 1;
   }
 }
-if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs5.realpathSync(process.argv[1])}`).href)) {
+if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs8.realpathSync(process.argv[1])}`).href)) {
   main().catch((e) => {
     console.error(e);
     process.exit(1);
@@ -7881,6 +8766,7 @@ export {
   findImages,
   gamesFor,
   main,
+  pagesOf,
   parseGuide,
   resolveOrderImages
 };
