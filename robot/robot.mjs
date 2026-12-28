@@ -575,12 +575,12 @@ function buildBook(state, market, basis = "trend") {
   for (const o of list(state, "orders")) {
     for (const l of o.lines || []) {
       if (!l || l.state === "cancelled" || !l.pid || !l.lang) continue;
-      let set = lotLangsByPid.get(l.pid);
-      if (!set) {
-        set = /* @__PURE__ */ new Set();
-        lotLangsByPid.set(l.pid, set);
+      let set2 = lotLangsByPid.get(l.pid);
+      if (!set2) {
+        set2 = /* @__PURE__ */ new Set();
+        lotLangsByPid.set(l.pid, set2);
       }
-      set.add(l.lang);
+      set2.add(l.lang);
     }
   }
   const readSeries = (mk) => {
@@ -728,8 +728,8 @@ function seriesStats(series, today2 = isoDate()) {
   const last = lastPt.v;
   const ref = (n) => priceAt(series, addDays(today2, -n));
   const from = addDays(today2, -89);
-  const start = series[0].d > from ? series[0].d : from;
-  const filled = daily(series, start, today2).filter((x) => x.v != null);
+  const start2 = series[0].d > from ? series[0].d : from;
+  const filled = daily(series, start2, today2).filter((x) => x.v != null);
   const vals = filled.map((x) => x.v);
   const rets = [];
   for (let i = 1; i < vals.length; i++) if (vals[i - 1]) rets.push(vals[i] / vals[i - 1] - 1);
@@ -995,9 +995,9 @@ function openedSummary(state, book, today2 = isoDate(), lotData = null) {
       const sold = soldFrom.get(l.id) || { qty: 0, value: 0 };
       const kept = Math.max(0, +l.qty - sold.qty);
       const val2 = round2(unitPrice * kept + sold.value);
-      const start = startPrice(b, o.date), unpriced = marketPrice == null && kept > 1e-9;
+      const start2 = startPrice(b, o.date), unpriced = marketPrice == null && kept > 1e-9;
       const arr = pullsByOpenId.get(o.sourceOpenId) || [];
-      arr.push({ orderId: o.id, lineId: l.id, pid: p.id, product: p, qty: +l.qty, unitPrice, unpriced, sold: sold.qty, value: val2, date: o.date, start, growPct: start > 0 && !unpriced ? (val2 / (start * +l.qty) - 1) * 100 : null });
+      arr.push({ orderId: o.id, lineId: l.id, pid: p.id, product: p, qty: +l.qty, unitPrice, unpriced, sold: sold.qty, value: val2, date: o.date, start: start2, growPct: start2 > 0 && !unpriced ? (val2 / (start2 * +l.qty) - 1) * 100 : null });
       pullsByOpenId.set(o.sourceOpenId, arr);
     }
   }
@@ -1056,7 +1056,7 @@ function overallResult(state, value, only = {}) {
   return { spent, received, waiting, value: round2(value), result: round2(value + waiting + received - spent) };
 }
 function weeklyReport(state, book, today2 = isoDate(), lotData = null) {
-  const start = addDays(today2, -7);
+  const start2 = addDays(today2, -7);
   const lotsInfo = lotData || buildLots(state, { onlyDirect: true });
   const pos = positions(state, book, today2, lotsInfo);
   const tot = totals(pos);
@@ -1064,15 +1064,15 @@ function weeklyReport(state, book, today2 = isoDate(), lotData = null) {
   const moveBy = {};
   for (const l of lotsInfo.lots) {
     const b = book.get(l.pid);
-    const qThen = qtyOn(l, start), qNow = qtyOn(l, today2);
-    const pThen = b ? priceAt(b.series, start) : null, pNow = b ? priceAt(b.series, today2) : null;
+    const qThen = qtyOn(l, start2), qNow = qtyOn(l, today2);
+    const pThen = b ? priceAt(b.series, start2) : null, pNow = b ? priceAt(b.series, today2) : null;
     valueThen += qThen * (pThen != null ? pThen : l.unitCost);
     if (pThen != null && pNow != null) {
       const mv = Math.min(qThen, qNow) * (pNow - pThen);
       marketMove += mv;
       moveBy[l.pid] = (moveBy[l.pid] || 0) + mv;
     }
-    if (l.date > start && l.date <= today2) added += l.qty * l.unitCost;
+    if (l.date > start2 && l.date <= today2) added += l.qty * l.unitCost;
   }
   const movers = pos.filter((p) => p.stats && p.stats.chg7 != null && Math.abs(p.stats.chg7) >= 0.05).map((p) => {
     return { pid: p.pid, name: p.product.name, pct: p.stats.chg7, eur: moveBy[p.pid] || 0, price: p.price };
@@ -1090,19 +1090,19 @@ function weeklyReport(state, book, today2 = isoDate(), lotData = null) {
   for (const o of list(state, "orders")) {
     const live = (o.lines || []).some((l) => l && (l.pid ? !(state.products && state.products[l.pid] && state.products[l.pid].del) : !!l.name));
     if (!live) continue;
-    if (o.date > start && o.date <= today2 && !isUnpaidOrder(o) && !isCountedElsewhere(state, o)) spent += orderTotals(o).total;
+    if (o.date > start2 && o.date <= today2 && !isUnpaidOrder(o) && !isCountedElsewhere(state, o)) spent += orderTotals(o).total;
     if (o.direct) continue;
     for (const l of o.lines || []) {
       const prod = l.pid ? get(state, "products", l.pid) : l.name ? { id: "", name: l.name, game: "other", kind: "other" } : null;
-      if (prod && l.state === "delivered" && l.arrived && l.arrived > start && l.arrived <= today2) arrived.push({ order: o, line: l, product: prod });
+      if (prod && l.state === "delivered" && l.arrived && l.arrived > start2 && l.arrived <= today2) arrived.push({ order: o, line: l, product: prod });
     }
   }
-  const openedNow = openedSummary(state, book, today2, lotsInfo).items.filter((x) => x.sale.date > start && x.sale.date <= today2);
+  const openedNow = openedSummary(state, book, today2, lotsInfo).items.filter((x) => x.sale.date > start2 && x.sale.date <= today2);
   const net = balances(state);
   const top = [...pos].sort((a, b) => b.value - a.value)[0];
   const overdueGradings = list(state, "gradings").filter((g) => g.status !== "graded" && g.status !== "cancelled" && g.eta && g.eta < today2).map((g) => ({ grading: g, product: get(state, "products", g.pid), days: daysBetween(today2, g.eta) })).sort((a, b) => a.grading.eta < b.grading.eta ? -1 : 1);
   return {
-    from: start,
+    from: start2,
     to: today2,
     value: tot.value,
     cost: tot.cost,
@@ -2470,7 +2470,57 @@ var IT = {
   "The letters are its real language.": "Le lettere dicono la lingua vera.",
   "similar picture": "foto simile",
   "See the picture full size": "Vedi l'immagine a grandezza intera",
-  "Change the picture": "Cambia l'immagine"
+  "Change the picture": "Cambia l'immagine",
+  "Scan cards": "Scansiona carte",
+  "One after the other, or a whole binder page": "Una dopo l'altra, o una pagina intera di raccoglitore",
+  "Worth about {amount} today": "Oggi valgono circa {amount}",
+  "Add {n} card": "Aggiungi {n} carta",
+  "Add {n} cards": "Aggiungi {n} carte",
+  "Paid for all of them": "Pagato per tutte insieme",
+  "Divided by what each one is worth. 0 if they were free.": "Diviso in base a quanto vale ognuna. 0 se erano gratis.",
+  "The Asian ones keep their own language.": "Quelle asiatiche tengono la loro lingua.",
+  "Who shares them": "Di chi sono",
+  "Who keeps them and storage (optional)": "Chi le tiene e dove (facoltativo)",
+  "Enter what you paid for all of them, or 0 if they were free.": "Scrivi quanto hai pagato per tutte, o 0 se erano gratis.",
+  "added {n} cards to the collection": "ha aggiunto {n} carte alla collezione",
+  "What the camera sees": "Cosa inquadra la fotocamera",
+  "One card": "Una carta",
+  "Page of {n}": "Pagina da {n}",
+  "Use the camera": "Usa la fotocamera",
+  "Choose photos": "Scegli foto",
+  "Search by name": "Cerca per nome",
+  "Show one card after the other. Nothing is saved until you press Add. The pictures stay on your phone.": "Mostra una carta dopo l'altra. Non si salva niente finch\xE9 non premi Aggiungi. Le immagini restano sul telefono.",
+  "Fit the whole page inside the lines": "Fai stare tutta la pagina dentro le linee",
+  "Check the version": "Controlla la versione",
+  "Already in the list. Add one more": "Gi\xE0 in lista. Aggiungine un'altra",
+  "This page is already in the list. Turn it.": "Questa pagina \xE8 gi\xE0 in lista. Girala.",
+  "{n} card found. Turn the page.": "{n} carta trovata. Gira pagina.",
+  "{n} cards found. Turn the page.": "{n} carte trovate. Gira pagina.",
+  "{n} of {of} found. Hold still\u2026": "{n} di {of} trovate. Tieni fermo\u2026",
+  "Nothing found yet. Fit the page inside the lines and check the game.": "Ancora niente. Fai stare la pagina dentro le linee e controlla il gioco.",
+  "Not here? Search by name or number": "Non c'\xE8? Cerca per nome o numero",
+  "Name or number": "Nome o numero",
+  "Nothing found.": "Nessun risultato.",
+  "Looking at photo {n} of {of}\u2026": "Guardo la foto {n} di {of}\u2026",
+  "{n} card found.": "{n} carta trovata.",
+  "{n} cards found. Check them below.": "{n} carte trovate. Controllale qui sotto.",
+  "Throw this list away?": "Buttare via questa lista?",
+  "{n} card has not been added yet.": "{n} carta non \xE8 ancora stata aggiunta.",
+  "{n} cards have not been added yet.": "{n} carte non sono ancora state aggiunte.",
+  "Throw away": "Butta via",
+  "Keep scanning": "Continua a scansionare",
+  "Speak": "Parla",
+  "I did not get that. Try again.": "Non ho capito. Riprova.",
+  "Listening\u2026": "Ti ascolto\u2026",
+  "Your phone turns your voice into text with its own service (Google or Apple).": "\xC8 il telefono a trasformare la voce in testo, con il suo servizio (Google o Apple).",
+  "I did not hear anything.": "Non ho sentito niente.",
+  "Speaking needs an internet connection.": "Per parlare serve la connessione a internet.",
+  "The microphone is not allowed. Turn it on for this app in your phone settings.": "Il microfono non \xE8 permesso. Attivalo per questa app nelle impostazioni del telefono.",
+  "This phone does not let the app listen. Use the microphone on your keyboard instead.": "Questo telefono non fa ascoltare l'app. Usa il microfono della tastiera.",
+  "What's new": "Novit\xE0",
+  "Version {n}": "Versione {n}",
+  "The one you have": "Quella che hai",
+  "The last {n} updates": "Gli ultimi {n} aggiornamenti"
 };
 
 // src/core/match.js
@@ -2707,8 +2757,8 @@ function detectImgLang(imgCode) {
   for (const [code, re] of IMG_LANG_PREFIX) if (re.test(s)) return code;
   return "";
 }
-function detectTextLang(text) {
-  const s = String(text || "");
+function detectTextLang(text2) {
+  const s = String(text2 || "");
   if (!s) return "";
   if (/\bnon-?english\b/i.test(s)) return "NON_EN";
   for (const [code, re] of LANG_LABEL_RES) if (re.test(s)) return code;
@@ -2917,8 +2967,8 @@ var COMPANIES = [
 var GRADERS = COMPANIES.map((x) => x[0]);
 var GRADE = /(?<![\d#€$.,/])(10|[1-9](?:[.,]5)?)(?:[.,]0)?(?![\d]|[.,]\d|\s*[€$%]|st\b|nd\b|rd\b|th\b|\s*x\b)/i;
 var HOPE = /\b(?:potential|possible|potenziale|possibile|candidate|candidata|ready|worthy|contender)\b/i;
-function readGrade(text) {
-  const s = String(text || "").replace(/\s+/g, " ");
+function readGrade(text2) {
+  const s = String(text2 || "").replace(/\s+/g, " ");
   let best = null;
   for (const [co, re] of COMPANIES) {
     const m2 = re.exec(s);
@@ -2998,10 +3048,10 @@ function standIn(row, cat) {
     }
     likeOf.set(cat, by);
   }
-  const set = setOf(row, cat), price = rowPrice(row);
+  const set2 = setOf(row, cat), price = rowPrice(row);
   const far = (r) => {
     const p = rowPrice(r);
-    return (r[2] === row[2] ? 0 : set && setOf(r, cat) === set ? 1 : 3) + (p && price ? Math.min(3, Math.abs(Math.log(p / price))) : 2);
+    return (r[2] === row[2] ? 0 : set2 && setOf(r, cat) === set2 ? 1 : 3) + (p && price ? Math.min(3, Math.abs(Math.log(p / price))) : 2);
   };
   const best = (rows2) => (rows2 || []).reduce((a, r) => {
     const d = far(r);
@@ -3010,8 +3060,8 @@ function standIn(row, cat) {
   if (!row[3]) return (best(by.get(cardKey(row))) || best(by.get(nameKey(row))) || {}).r || null;
   const same = best(by.get(boxKey(row)));
   if (same) return same.r;
-  if (!set) return null;
-  const sets = allSets(cat), own = sets.get(String(row[2])), near = [own, ...[...sets.values()].filter((s) => s !== own && s.name === set)].filter(Boolean);
+  if (!set2) return null;
+  const sets = allSets(cat), own = sets.get(String(row[2])), near = [own, ...[...sets.values()].filter((s) => s !== own && s.name === set2)].filter(Boolean);
   const boxes = near.flatMap((s) => [s.box, ...s.sealed]).filter((r) => r && r[7]);
   return boxes[0] || null;
 }
@@ -3040,12 +3090,12 @@ function buildRefs(groups, byGroup, { cat, lang: lang2 = "EU" }) {
       const number = (ext.find((e) => e.name === "Number") || {}).value;
       const rarity = (ext.find((e) => e.name === "Rarity") || {}).value || "";
       if (!number && !rarity) continue;
-      const [num, total] = String(number || "").trim().split("/");
+      const [num2, total] = String(number || "").trim().split("/");
       if (total && /^\d+$/.test(total.trim())) totals2.set(+total, (totals2.get(+total) || 0) + 1);
       cards.push({
         base: refBase(c.name),
         traits: refTraits(ext),
-        num: num.trim(),
+        num: num2.trim(),
         rarity: rarity === "None" ? "" : rarity,
         pid: c.imageUrl ? c.productId : 0,
         pattern: PATTERN_RE.test(c.name),
@@ -3248,8 +3298,8 @@ var numSort = (a, b) => {
   return pa[1].localeCompare(pb[1]) || +pa[2] - +pb[2] || pa[3].localeCompare(pb[3]);
 };
 var wordyRarity = (x) => x && x.length > 2 && !/^none$/i.test(x) ? x : "";
-var withTag = (name, num, rarity) => {
-  const t2 = `(${[`#${num}`, wordyRarity(rarity)].filter(Boolean).join(" \xB7 ")})`;
+var withTag = (name, num2, rarity) => {
+  const t2 = `(${[`#${num2}`, wordyRarity(rarity)].filter(Boolean).join(" \xB7 ")})`;
   const i = name.indexOf("[");
   return i > 0 ? `${name.slice(0, i).trim()} ${t2} ${name.slice(i)}` : `${name} ${t2}`;
 };
@@ -3306,9 +3356,9 @@ function numberSingles(rows2, match, { coded = false, pair = true, skip = () => 
       const fit = cands.filter((c) => !want.length || !c.traits.length || c.traits.every((x) => want.some((w) => w === x || w.includes(x) || x.includes(w))));
       const byNum = /* @__PURE__ */ new Map();
       for (const c of fit) {
-        const num = c.num.replace(/_[A-Z]+$/, "");
-        const old = byNum.get(num);
-        if (!old || old.pattern && !c.pattern) byNum.set(num, { ...c, num, many: !!old });
+        const num2 = c.num.replace(/_[A-Z]+$/, "");
+        const old = byNum.get(num2);
+        if (!old || old.pattern && !c.pattern) byNum.set(num2, { ...c, num: num2, many: !!old });
         else old.many = true;
       }
       const nums = [...byNum.values()].sort((a, b) => numSort(a.num, b.num));
@@ -3377,8 +3427,8 @@ function usBoxes(groups, byGroup) {
   });
   return { boxes: out, by };
 }
-function sameBox(name, set, list2) {
-  const mine = boxWords(name), have = new Set(mine), setWords = new Set(boxWords(set || ""));
+function sameBox(name, set2, list2) {
+  const mine = boxWords(name), have = new Set(mine), setWords = new Set(boxWords(set2 || ""));
   let few = null;
   for (const w of mine) {
     if (isNum(w)) continue;
@@ -3413,8 +3463,8 @@ function sameBox(name, set, list2) {
   }
   return best && { id: best.id, name: best.name, sure: sure && best.cost < 2.2 };
 }
-async function mtgjsonBoxes({ get: get2 = fetch } = {}) {
-  const r = await get2("https://mtgjson.com/api/v5/SetList.json.gz", { headers: HEADERS, signal: AbortSignal.timeout(6e4) });
+async function mtgjsonBoxes({ get: get3 = fetch } = {}) {
+  const r = await get3("https://mtgjson.com/api/v5/SetList.json.gz", { headers: HEADERS, signal: AbortSignal.timeout(6e4) });
   if (!r.ok) throw new Error(`${r.status} from MTGJSON`);
   const out = {};
   for (const s of JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer()))).data || []) for (const b of s.sealedProduct || []) {
@@ -3439,9 +3489,9 @@ function findBoxes(cat, { west, asia = null, known = {} }) {
   const like = cat.like || (cat.like = {}), langs = inferExpLangs(cat), n = { own: 0, like: 0, corrected: 0, weak: {} };
   for (const r of cat.rows) {
     if (r[3] !== 1) continue;
-    const set = cat.exp && cat.exp[r[2]] || "", lang2 = detectRowLang(["", r[1], r[2], 1], set, langs[String(r[2])] || "");
+    const set2 = cat.exp && cat.exp[r[2]] || "", lang2 = detectRowLang(["", r[1], r[2], 1], set2, langs[String(r[2])] || "");
     const before = r[7] || "", abroad = lang2 !== "EU" && lang2 !== "EN", list2 = ASIA.has(lang2) && asia ? asia : west;
-    const hit = byId.has(known[r[0]]) ? { id: known[r[0]], sure: true } : sameBox(r[1], set, list2);
+    const hit = byId.has(known[r[0]]) ? { id: known[r[0]], sure: true } : sameBox(r[1], set2, list2);
     const exact = hit && hit.sure && (list2 === asia ? lang2 === "JP" || lang2 === "NON_EN" : !abroad);
     if (exact) {
       r[7] = `3:${hit.id}`;
@@ -3533,11 +3583,11 @@ function likeBoxes(cat, weak = {}) {
     if (!hit) {
       const e = String(r[2]), home = twins.has(e) ? e : (cat.exp && cat.exp[e] && named.get(`${cat.exp[e]}|${ASIA.has(langOf(r))}`) || [])[0];
       const mine = ASIA.has(langOf(r)), types = INSTEAD[typeOf(r)];
-      const from = (set, type) => {
-        const same = (bySet.get(set) || []).filter((x) => x[7] && typeOf(x) === type);
+      const from = (set2, type) => {
+        const same = (bySet.get(set2) || []).filter((x) => x[7] && typeOf(x) === type);
         return same.find((x) => ASIA.has(langOf(x)) === mine) || same[0];
       };
-      for (const set of setOf(r, cat) ? /* @__PURE__ */ new Set([e, home]) : []) for (const type of types) hit = hit || set && from(set, type);
+      for (const set2 of setOf(r, cat) ? /* @__PURE__ */ new Set([e, home]) : []) for (const type of types) hit = hit || set2 && from(set2, type);
       for (const type of types) for (const s of home && twins.get(home) || []) hit = hit || from(s.e, type);
     }
     if (!hit) hit = nearest(line.get(lineOf(r)), r);
@@ -3852,10 +3902,10 @@ async function enrichPokemonCatalog(rows2, exp, { tcgcsvBase, getJson: getJson2,
         const u = c.images && c.images.small;
         if (!u) continue;
         const short = u.startsWith("https://images.pokemontcg.io/") && u.endsWith(".png") ? `2:${u.slice(29, -4)}` : u;
-        const num = String(c.number || "").toLowerCase();
-        if (!num) continue;
-        ptcgImg.set(`${setId}:${num}`, short);
-        ptcgImg.set(`${setId}:${num.replace(/^0+/, "")}`, short);
+        const num2 = String(c.number || "").toLowerCase();
+        if (!num2) continue;
+        ptcgImg.set(`${setId}:${num2}`, short);
+        ptcgImg.set(`${setId}:${num2.replace(/^0+/, "")}`, short);
       }
     }
     const tcgFiles = parseTarGz(tcgdexBuf, (p) => (p.startsWith("data/") || p.startsWith("data-asia/")) && p.endsWith(".ts"));
@@ -4453,16 +4503,16 @@ function fillPictures(rows2, links, usList) {
   }
   return n;
 }
-async function scryfallLinks(usList, { get: get2 = fetch } = {}) {
+async function scryfallLinks(usList, { get: get3 = fetch } = {}) {
   const load = async (url, ms) => {
-    const r = await get2(url, { headers: HEADERS2, signal: AbortSignal.timeout(ms) });
+    const r = await get3(url, { headers: HEADERS2, signal: AbortSignal.timeout(ms) });
     if (!r.ok) throw new Error(`${r.status} for ${url}`);
     return r;
   };
   const files = (await (await load("https://api.scryfall.com/bulk-data", 2e4)).json()).data || [];
-  const file = files.find((f) => f.type === "default_cards");
-  if (!file || !file.jsonl_download_uri) throw new Error("Scryfall has no card list");
-  const res = await load(file.jsonl_download_uri, 12e4), links = {};
+  const file2 = files.find((f) => f.type === "default_cards");
+  if (!file2 || !file2.jsonl_download_uri) throw new Error("Scryfall has no card list");
+  const res = await load(file2.jsonl_download_uri, 12e4), links = {};
   for await (const line of readline.createInterface({ input: Readable.fromWeb(res.body).pipe(createGunzip()), crlfDelay: Infinity })) {
     if (line.length < 10) continue;
     const c = JSON.parse(line), us = c.tcgplayer_id && usList.get(+c.tcgplayer_id);
@@ -4679,12 +4729,12 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
   for (const o of list(state, "orders")) {
     for (const l of o.lines || []) {
       if (!l || l.state === "cancelled" || !l.pid || !l.lang) continue;
-      let set = lotLangsByPid.get(l.pid);
-      if (!set) {
-        set = /* @__PURE__ */ new Set();
-        lotLangsByPid.set(l.pid, set);
+      let set2 = lotLangsByPid.get(l.pid);
+      if (!set2) {
+        set2 = /* @__PURE__ */ new Set();
+        lotLangsByPid.set(l.pid, set2);
       }
-      set.add(l.lang);
+      set2.add(l.lang);
     }
   }
   const targetMap = /* @__PURE__ */ new Map();
@@ -4881,8 +4931,8 @@ function sumOffers(card, items) {
       else if ((k === "foil" || k.endsWith("_foil") || k === "pokemon_reverse") && isYes(v)) foil = 1;
     }
     if (it.graded === true) {
-      const text = String(it.description || "").trim(), g2 = readGrade(text);
-      slabs.push([card, LANGS[lang2] || "", foil, eur, g2 ? g2.co : "", g2 ? g2.grade : "", g2 ? "" : text.slice(0, 120)]);
+      const text2 = String(it.description || "").trim(), g2 = readGrade(text2);
+      slabs.push([card, LANGS[lang2] || "", foil, eur, g2 ? g2.co : "", g2 ? g2.grade : "", g2 ? "" : text2.slice(0, 120)]);
       continue;
     }
     const key = `${lang2}|${foil}`;
@@ -4994,8 +5044,8 @@ function gradedCards(game, res, cat, before, today2) {
   for (const [card, lang2, foil, price, co, grade] of res.slabs) {
     const c = info.get(card);
     if (!co || !c || (res.sets[c[1]] || [])[0] !== game) continue;
-    const pages = c[2].filter((id) => byId.has(id)), own = pages.filter((id) => fits2(id, lang2));
-    const page = own.length === 1 ? own[0] : !own.length && pages.length === 1 ? pages[0] : null;
+    const pages2 = c[2].filter((id) => byId.has(id)), own = pages2.filter((id) => fits2(id, lang2));
+    const page = own.length === 1 ? own[0] : !own.length && pages2.length === 1 ? pages2[0] : null;
     if (!page) continue;
     if (!found.has(page)) found.set(page, { s: c[1], g: /* @__PURE__ */ new Map() });
     const g = found.get(page).g, k = [co, grade, lang2, foil].join("|"), x = g.get(k);
@@ -5027,6 +5077,114 @@ function saveGraded({ res, catalogs, before, out, today: today2, log: log2 = con
 import fs4 from "node:fs";
 import path4 from "node:path";
 
+// src/core/fast.js
+var I32 = 127;
+var V128 = 123;
+var leb = (n) => {
+  const out = [];
+  do {
+    let b = n & 127;
+    n >>>= 7;
+    if (n) b |= 128;
+    out.push(b);
+  } while (n);
+  return out;
+};
+var sized = (bytes) => [...leb(bytes.length), ...bytes];
+var section = (id, bytes) => [id, ...sized(bytes)];
+var simd = (op, ...more) => [253, ...leb(op), ...more];
+var get2 = (i) => [32, i];
+var set = (i) => [33, i];
+var tee = (i) => [34, i];
+var num = (n) => [65, n];
+var SIXTYFOUR = [65, 192, 0];
+var ADD = 106;
+var text = (s) => sized([...s].map((c) => c.charCodeAt(0)));
+var file = (name, takes, gives, locals, body) => new Uint8Array([
+  0,
+  97,
+  115,
+  109,
+  1,
+  0,
+  0,
+  0,
+  ...section(1, [1, 96, ...sized(takes), ...sized(gives)]),
+  ...section(2, [1, ...text("m"), ...text("m"), 2, 0, 1]),
+  ...section(3, [1, 0]),
+  ...section(7, [1, ...text(name), 0, 0]),
+  ...section(10, [1, ...sized([locals.length, ...locals.flat(), ...body, 11])])
+]);
+var start = (bytes, m) => new WebAssembly.Instance(new WebAssembly.Module(bytes), { m: { m } }).exports;
+var pages = (bytes) => new WebAssembly.Memory({ initial: Math.ceil(bytes / 65536) });
+function measuring() {
+  const load = (at) => simd(0, 0, at), plus = simd(228), times = simd(230), sums = [5, 6, 7, 8];
+  const body = [
+    3,
+    64,
+    // one column at a time
+    ...sums.flatMap((k) => [...simd(12, ...new Array(16).fill(0)), ...set(k)]),
+    ...num(0),
+    ...set(4),
+    3,
+    64,
+    // sixteen numbers at a time
+    ...sums.flatMap((k, i) => [...get2(k), ...get2(4), ...load(i * 16), ...get2(3), ...load(i * 16), ...times, ...plus, ...set(k)]),
+    ...get2(3),
+    ...SIXTYFOUR,
+    ADD,
+    ...set(3),
+    ...get2(4),
+    ...SIXTYFOUR,
+    ADD,
+    ...tee(4),
+    ...get2(2),
+    73,
+    13,
+    0,
+    11,
+    ...get2(0),
+    ...get2(5),
+    ...get2(6),
+    ...plus,
+    ...get2(7),
+    ...get2(8),
+    ...plus,
+    ...plus,
+    ...set(5),
+    ...[0, 1, 2, 3].flatMap((lane) => [...get2(5), ...simd(31, lane), ...lane ? [146] : []]),
+    56,
+    2,
+    0,
+    ...get2(0),
+    ...num(4),
+    ADD,
+    ...tee(0),
+    ...get2(1),
+    73,
+    13,
+    0,
+    11
+  ];
+  return file("project", [I32, I32, I32, I32], [], [[1, I32], [4, V128]], body);
+}
+function measurer(v, feats) {
+  try {
+    if (feats % 16) return null;
+    const dim = v.length / feats, end = feats * 4, out = end, table = Math.ceil((out + dim * 4) / 64) * 64;
+    const m = pages(table + v.length * 4), { project } = start(measuring(), m);
+    new Float32Array(m.buffer, table, v.length).set(v);
+    const x = new Float32Array(m.buffer, 0, feats), y = new Float32Array(m.buffer, out, dim);
+    return (small, mu) => {
+      for (let i = 0; i < feats; i++) x[i] = small[i] - mu[i];
+      project(out, out + dim * 4, end, table);
+      return y;
+    };
+  } catch {
+    return null;
+  }
+}
+
 // src/core/scan.js
 var CELLS_X = 16;
 var CELLS_Y = 22;
@@ -5046,20 +5204,27 @@ function level(out) {
   return out;
 }
 function describe(small, table) {
-  const { dim, mu, v } = table, y = new Float32Array(dim);
+  const { dim, mu, v } = table;
+  table.project ||= measurer(v, FEATS) || ((x) => {
+    const y2 = new Float32Array(dim);
+    for (let d = 0; d < dim; d++) {
+      let s = 0;
+      for (let i = 0, o = d * FEATS; i < FEATS; i++) s += (x[i] - mu[i]) * v[o + i];
+      y2[d] = s;
+    }
+    return y2;
+  });
+  const y = table.project(small, mu);
   let len = 0;
-  for (let d = 0; d < dim; d++) {
-    let s = 0;
-    for (let i = 0, o = d * FEATS; i < FEATS; i++) s += (small[i] - mu[i]) * v[o + i];
-    y[d] = s;
-    len += s * s;
-  }
+  for (let d = 0; d < dim; d++) len += y[d] * y[d];
   len = Math.sqrt(len) || 1;
   const out = new Int8Array(dim);
   for (let d = 0; d < dim; d++) out[d] = Math.max(-127, Math.min(127, Math.round(y[d] / len * 300)));
   return out;
 }
 var MOVES = [[1, 0, 0, 0, 0], [0, 1, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 1, 0], [0, 0, 0, 0, 1]].flatMap((m) => [m, m.map((x) => -x)]);
+var PITCH_X = 68 / 63;
+var PITCH_Y = 94 / 88;
 
 // robot/pictures.js
 import zlib2 from "node:zlib";
@@ -5412,10 +5577,10 @@ function cells({ w, h, ch, px }) {
   return level(out);
 }
 var address = (code) => code.startsWith("0:") ? `https://assets.tcgdex.net/${code.slice(2)}/low.jpg` : code.startsWith("2:") ? `https://images.pokemontcg.io/${code.slice(2)}.png` : code.startsWith("3:") ? `https://tcgplayer-cdn.tcgplayer.com/product/${code.slice(2)}_200w.jpg` : code.startsWith("4:") ? `https://optcgapi.com/media/static/Card_Images/${code.slice(2)}.jpg` : /^https:/.test(code) ? code : "";
-async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, limit = 1500, seconds = 180, get: get2 = fetch }) {
+async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, limit = 1500, seconds = 180, get: get3 = fetch }) {
   const headers = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
   const load = async (url, extra = {}) => {
-    const r = await get2(url, { headers: { ...headers, ...extra }, signal: AbortSignal.timeout(2e4) });
+    const r = await get3(url, { headers: { ...headers, ...extra }, signal: AbortSignal.timeout(2e4) });
     if (!r.ok) throw Object.assign(new Error(`${r.status} for ${url}`), { status: r.status });
     return { status: r.status, buf: Buffer.from(await r.arrayBuffer()) };
   };
@@ -5424,10 +5589,10 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
   const raw = new Float32Array(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.length)), feats = CELLS_X * CELLS_Y * 3;
   const table = { dim: index.dim, mu: raw.subarray(0, feats), v: raw.subarray(feats) };
   if (raw.length !== feats * (index.dim + 1)) throw new Error("the picture data does not fit this robot");
-  const file = path4.join(hist, "scan.json");
+  const file2 = path4.join(hist, "scan.json");
   let mem = null;
   try {
-    mem = JSON.parse(fs4.readFileSync(file, "utf8"));
+    mem = JSON.parse(fs4.readFileSync(file2, "utf8"));
   } catch {
   }
   if (!mem || mem.table !== index.table) mem = { table: index.table, p: {}, miss: {} };
@@ -5466,7 +5631,7 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
     if (added || todo.length) log2(`${game}: ${added} new cards can be scanned${todo.length ? `, ${todo.length} left for tomorrow` : ""}`);
   }
   mem.miss = missed;
-  fs4.writeFileSync(file, JSON.stringify(mem));
+  fs4.writeFileSync(file2, JSON.stringify(mem));
 }
 
 // robot/update.src.mjs
@@ -5713,18 +5878,18 @@ function buildTracked(history, quotes, updated) {
   }
   return { updated, d, p };
 }
-async function notify(text) {
+async function notify(text2) {
   const { DISCORD_WEBHOOK, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID } = process.env;
   if (!DISCORD_WEBHOOK && !(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID)) {
-    log("no chat configured, message not sent:\n" + text);
+    log("no chat configured, message not sent:\n" + text2);
     return;
   }
   try {
     if (DISCORD_WEBHOOK) {
-      for (let i = 0; i < text.length; i += 1900) await fetch(DISCORD_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text.slice(i, i + 1900) }) });
+      for (let i = 0; i < text2.length; i += 1900) await fetch(DISCORD_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text2.slice(i, i + 1900) }) });
     }
     if (TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID) {
-      await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: text.slice(0, 4e3) }) });
+      await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: text2.slice(0, 4e3) }) });
     }
   } catch (e) {
     log("could not send the message:", e.message);
