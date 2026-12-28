@@ -317,10 +317,11 @@ function askIn(entry, lang2, foil) {
   return x ? [x[2], x[3]] : null;
 }
 var JP_GAMES = ["onepiece", "dragonball"];
-function cheapestIsJapanese(entry, foil) {
+function cheapestIsJapanese(entry, foil, game) {
   const jp = askIn(entry, "JP", foil), en = askIn(entry, "EN", foil);
-  if (!jp || !en || !(jp[0] > 0) || !(en[0] > 0)) return 0;
-  return jp[0] <= en[0] ? 2 : jp[0] <= en[0] * 1.3 ? 1 : 0;
+  if (!JP_GAMES.includes(game) || !jp || !en || !(jp[0] > 0) || !(en[0] > 0)) return 0;
+  const same2 = jp[0] <= en[0];
+  return game === "onepiece" ? same2 ? 2 : jp[0] <= en[0] * 1.3 ? 1 : 0 : same2 ? 1 : 0;
 }
 
 // src/core/money.js
@@ -935,7 +936,7 @@ function buildBook(state, market, basis = "trend") {
       odd: odd && source === "cardmarket" && quote ? +quote.low || 0 : 0,
       ask: langKey && market && market.ask && market.ask[langKey] || null,
       // The cheapest one of all languages is most likely Japanese like this one: 2 nearly always, 1 probably.
-      jp: fit === "all" && pLang === "JP" && !(p.cm && p.cm.foil) && market && market.jp && market.jp[baseKey] || 0
+      jp: fit === "all" && pLang === "JP" && !(p.cm && p.cm.foil) && market && market.likelyJp && market.likelyJp[baseKey] || 0
     });
   }
   return book;
@@ -2878,7 +2879,9 @@ var IT = {
   "The {lang} one almost certainly costs about {price}": "In {lang} costa quasi certamente circa {price}",
   "The {lang} one probably costs about {price}": "In {lang} costa probabilmente circa {price}",
   "On CardTrader the Japanese one is not dearer than the English one, so the cheapest one on Cardmarket is nearly always Japanese: true for 97% of 430 One Piece cards we checked.": "Su CardTrader quella giapponese non costa pi\xF9 di quella inglese, quindi la pi\xF9 economica su Cardmarket \xE8 quasi sempre giapponese: vero per il 97% di 430 carte One Piece controllate.",
-  "On CardTrader the Japanese one is only a little dearer than the English one. We checked 117 such One Piece cards: for 8 out of 10 this price was right to within a quarter.": "Su CardTrader quella giapponese costa solo un po' pi\xF9 di quella inglese. Abbiamo controllato 117 carte One Piece cos\xEC: per 8 su 10 questo prezzo era giusto, con uno scarto massimo di un quarto."
+  "On CardTrader the Japanese one is only a little dearer than the English one. We checked 117 such One Piece cards: for 8 out of 10 this price was right to within a quarter.": "Su CardTrader quella giapponese costa solo un po' pi\xF9 di quella inglese. Abbiamo controllato 117 carte One Piece cos\xEC: per 8 su 10 questo prezzo era giusto, con uno scarto massimo di un quarto.",
+  "On CardTrader the Japanese one is not dearer than the English one. We checked 31 such Dragon Ball cards: for 8 out of 10 this price was right to within a quarter.": "Su CardTrader quella giapponese non costa pi\xF9 di quella inglese. Abbiamo controllato 31 carte Dragon Ball cos\xEC: per 8 su 10 questo prezzo era giusto, con uno scarto massimo di un quarto.",
+  "{lang} ones on Cardmarket": "In {lang} su Cardmarket"
 };
 
 // src/core/match.js
@@ -8461,7 +8464,7 @@ function japaneseOnes(products, page, langsOf2) {
   const out = {}, seen = {};
   for (const p of products) {
     if (!JP_GAMES.includes(p.game) || p.kind !== "single" || !p.cm || page[`${p.game}:${p.cm.id}`] !== "ALL") continue;
-    const list2 = seen[p.game] ??= langsOf2(p.game) || {}, how = cheapestIsJapanese(list2.cards && list2.cards[p.cm.id], p.cm.foil);
+    const list2 = seen[p.game] ??= langsOf2(p.game) || {}, how = cheapestIsJapanese(list2.cards && list2.cards[p.cm.id], p.cm.foil, p.game);
     if (how) out[cmKey(p)] = how;
   }
   return out;
@@ -8687,7 +8690,7 @@ async function main() {
   tracked.page = pagesOf(allProducts, catalogsByGame);
   if (asks) tracked.ask = asks;
   try {
-    tracked.jp = japaneseOnes(allProducts, tracked.page, (g) => before(`langs-${g}.json`));
+    tracked.likelyJp = japaneseOnes(allProducts, tracked.page, (g) => before(`langs-${g}.json`));
   } catch (e) {
     log("japanese prices skipped:", e.message);
   }
