@@ -1,12 +1,12 @@
 // sleeved price robot
 // robot/update.src.mjs
-import fs16 from "node:fs";
-import path16 from "node:path";
+import fs17 from "node:fs";
+import path17 from "node:path";
 
 // src/core/model.js
 var GAME_ORDER = ["riftbound", "onepiece", "dragonball", "lorcana", "pokemon", "cyberpunk", "magic", "yugioh", "other"];
 var CARD_LANGS = { EN: "English", IT: "Italian", JP: "Japanese", DE: "German", FR: "French", ES: "Spanish", KO: "Korean", ZH: "Chinese" };
-var COLLS = ["members", "products", "orders", "payments", "sales", "watch", "alerts", "manual", "log", "settings", "gradings", "trades", "events", "notes", "lists", "phones"];
+var COLLS = ["members", "products", "orders", "payments", "sales", "watch", "alerts", "manual", "log", "settings", "gradings", "trades", "events", "notes", "lists", "phones", "plans"];
 var CURRENT_SCHEMA_VERSION = 2;
 var DEFAULT_SETTINGS = {
   id: "main",
@@ -518,9 +518,9 @@ var setOf = (row, cat) => {
   const x = cat && cat.exp && cat.exp[row[2]] || "";
   return x === MIXED_SET ? "" : x;
 };
-function pageOf(p, market) {
+function pageOf(p, market2) {
   if (!p || !p.cm || !p.cm.id) return { page: "", sure: false };
-  const known = market && market.page && market.page[`${p.game}:${p.cm.id}`] || p.cm.lang;
+  const known = market2 && market2.page && market2.page[`${p.game}:${p.cm.id}`] || p.cm.lang;
   if (known) return { page: known, sure: true };
   const u = p.img && p.img.u || "", hint = /\/ja\//i.test(u) ? "0:ja/" : /\/zh-/i.test(u) ? "0:zh-tw/" : /\/ko\//i.test(u) ? "0:ko/" : "";
   return { page: detectRowLang([p.cm.id, p.name || "", 0, p.kind === "sealed" ? 1 : 0, null, null, null, hint], p.set || "", ""), sure: false };
@@ -560,16 +560,16 @@ function splitAmount(total, weights) {
   const out = {};
   if (!ids.length) return out;
   const sum = ids.reduce((s, k) => s + weights[k], 0);
-  const cents = Math.round(total * 100);
+  const cents2 = Math.round(total * 100);
   let used = 0;
   const parts = ids.map((k) => {
-    const exact = cents * weights[k] / sum;
+    const exact = cents2 * weights[k] / sum;
     const fl = Math.floor(exact);
     used += fl;
     return { k, fl, rem: exact - fl };
   });
   parts.sort((a, b) => b.rem - a.rem || (a.k < b.k ? -1 : 1));
-  let left = cents - used;
+  let left = cents2 - used;
   for (const p of parts) {
     out[p.k] = (p.fl + (left > 0 ? 1 : 0)) / 100;
     if (left > 0) left--;
@@ -793,12 +793,12 @@ function moneyMovements(state, filters = {}, today2 = /* @__PURE__ */ new Date()
     if (member !== "all" && o.payer !== member && !((sh[member] || 0) > 0)) continue;
     let amt = 0;
     const titles2 = [];
-    for (const { line, amount } of orderLineAmounts(o)) {
-      if (!amount && line.unit === void 0) continue;
+    for (const { line, amount: amount2 } of orderLineAmounts(o)) {
+      if (!amount2 && line.unit === void 0) continue;
       const meta = lineMeta(state, o, line);
       if (game !== "all" && meta.game !== game) continue;
       if (kind !== "all" && meta.kind !== kind) continue;
-      amt = r2(amt + amount);
+      amt = r2(amt + amount2);
       const prod = line.pid && state.products && !state.products[line.pid]?.del ? state.products[line.pid] : null;
       const nm = line.name || (prod ? prod.name : "");
       titles2.push(`${+line.qty || 1}\xD7 ${nm || o.shop || "Order"}`);
@@ -1073,8 +1073,8 @@ function lowIsOdd(mk) {
 }
 var LANG_DAYS = 7;
 var USUAL_SHARES = { EX: 0.85, GD: 0.7, LP: 0.55, PL: 0.4, PO: 0.25 };
-function sharesFor(game, market) {
-  const seen = market && market.cond && market.cond[game] || {}, all = Object.keys(USUAL_SHARES), out = {};
+function sharesFor(game, market2) {
+  const seen = market2 && market2.cond && market2.cond[game] || {}, all = Object.keys(USUAL_SHARES), out = {};
   all.forEach((c, i) => {
     const worse = all.slice(i + 1).find((x) => seen[x]);
     out[c] = seen[c] || Math.max(worse ? seen[worse] : 0, USUAL_SHARES[c]);
@@ -1085,18 +1085,18 @@ function sharesFor(game, market) {
   return out;
 }
 var worth = (b, condition) => b && b.cond && b.cond[condition || b.pcond] || 1;
-function buildBook(state, market, basis = "trend") {
+function buildBook(state, market2, basis = "trend") {
   const book2 = /* @__PURE__ */ new Map();
   const manualBy = {};
   for (const m of list(state, "manual")) (manualBy[m.pid] ||= []).push({ d: m.date, v: +m.price });
   const lotLangsByPid = langsByProduct(state);
   const readSeries = (mk, low = basis === "low") => {
     const out = [];
-    if (!mk || !market || !Array.isArray(market.d)) return out;
+    if (!mk || !market2 || !Array.isArray(market2.d)) return out;
     const main2 = low ? mk.l : mk.t, alt = mk.t;
-    for (let i = 0; i < market.d.length; i++) {
+    for (let i = 0; i < market2.d.length; i++) {
       const v = main2 && main2[i] != null ? main2[i] : alt ? alt[i] : null;
-      if (v != null) out.push({ d: market.d[i], v });
+      if (v != null) out.push({ d: market2.d[i], v });
     }
     return out;
   };
@@ -1105,14 +1105,14 @@ function buildBook(state, market, basis = "trend") {
     const lset = lotLangsByPid.get(p.id);
     const pLang = p.lang || (lset && lset.size === 1 ? [...lset][0] : "");
     const langKey = pLang ? cmLangKey(p, pLang) : null;
-    const mkBase = baseKey && market && market.p ? market.p[baseKey] : null;
-    const mkLang = langKey && market && market.p ? market.p[langKey] : null;
-    const { page, sure } = pageOf(p, market), odd = basis === "low" && p.kind === "sealed" && lowIsOdd(mkBase), low = basis === "low" && !odd;
+    const mkBase = baseKey && market2 && market2.p ? market2.p[baseKey] : null;
+    const mkLang = langKey && market2 && market2.p ? market2.p[langKey] : null;
+    const { page, sure } = pageOf(p, market2), odd = basis === "low" && p.kind === "sealed" && lowIsOdd(mkBase), low = basis === "low" && !odd;
     const oldLow = p.q && +p.q.low > 0 && !(p.kind === "sealed" && p.q.low < p.q.trend * HALF) ? +p.q.low : 0;
     let series = [], quote = null, cmQuote = null, langQuote = null, source = "none", priceLang = "", updated = null, earlier = [];
     if (p.kind !== "graded") {
       const langSeries = mkLang ? readSeries(mkLang) : [];
-      const seenOn = langSeries.length ? langSeries.at(-1).d : "", newest = market && Array.isArray(market.d) ? market.d.at(-1) : "";
+      const seenOn = langSeries.length ? langSeries.at(-1).d : "", newest = market2 && Array.isArray(market2.d) ? market2.d.at(-1) : "";
       const gone = mkLang && !mkLang.q && mkBase && mkBase.q && seenOn && newest && addDays(seenOn, LANG_DAYS) < newest;
       if (mkLang && !gone && (langSeries.length || mkLang.q)) {
         series = langSeries;
@@ -1121,13 +1121,13 @@ function buildBook(state, market, basis = "trend") {
         cmQuote = mkBase && mkBase.q || p.q || null;
         source = "cardtrader";
         priceLang = pLang;
-        updated = market.updated || null;
+        updated = market2.updated || null;
       } else if (mkBase) {
         series = readSeries(mkBase, low);
         quote = mkBase.q || null;
         cmQuote = quote;
         source = "cardmarket";
-        updated = market.updated || null;
+        updated = market2.updated || null;
       } else if (p.q) {
         const v = basis === "low" && oldLow ? oldLow : p.q.trend;
         if (v != null) series.push({ d: p.q.d, v });
@@ -1170,10 +1170,10 @@ function buildBook(state, market, basis = "trend") {
       sure,
       fit,
       odd: odd && source === "cardmarket" && quote ? +quote.low || 0 : 0,
-      ask: langKey && market && market.ask && market.ask[langKey] || null,
+      ask: langKey && market2 && market2.ask && market2.ask[langKey] || null,
       // The cheapest one of all languages is most likely Japanese like this one: 2 nearly always, 1 probably.
-      ...p.kind === "single" && (source === "cardmarket" || source === "cardtrader") ? { cond: sharesFor(p.game, market), pcond: p.condition || "" } : {},
-      jp: fit === "all" && pLang === "JP" && !(p.cm && p.cm.foil) && market && market.likelyJp && market.likelyJp[baseKey] || 0
+      ...p.kind === "single" && (source === "cardmarket" || source === "cardtrader") ? { cond: sharesFor(p.game, market2), pcond: p.condition || "" } : {},
+      jp: fit === "all" && pLang === "JP" && !(p.cm && p.cm.foil) && market2 && market2.likelyJp && market2.likelyJp[baseKey] || 0
     });
   }
   return book2;
@@ -1580,9 +1580,9 @@ function overallResult(state, value, only = {}) {
   for (const o of liveOrders(state)) {
     if (o.direct || isUnpaidOrder(o)) continue;
     const total = orderTotals(o).total, part = !one ? 1 : total > 0 ? (orderShares(o, list(state, "members").map((x) => x.id))[member] || 0) / total : 0;
-    for (const { line, amount } of orderLineAmounts(o)) {
+    for (const { line, amount: amount2 } of orderLineAmounts(o)) {
       if (added.has(`${o.id}|${line.id}`) || game !== "all" && lineMeta(state, o, line).game !== game) continue;
-      waiting += amount * part;
+      waiting += amount2 * part;
     }
   }
   waiting = round2(waiting);
@@ -3702,7 +3702,87 @@ var IT = {
   "All the app can do. Everything you need at hand can go on Home and in the bar.": "Tutto quello che l'app sa fare. Quello che usi di pi\xF9 pu\xF2 stare in Home e nella barra.",
   "More in your collection": "Altro nella collezione",
   "Each gets its own tab as soon as there is something in it.": "Ognuna ha la sua scheda appena c'\xE8 qualcosa dentro.",
-  "Order by": "Ordina per"
+  "Order by": "Ordina per",
+  "Prices read on {date}.": "Prezzi letti il {date}.",
+  "Prices looked up by hand on {date}.": "Prezzi cercati a mano il {date}.",
+  "Prices, times and exchange rates are checked every day. Those of {list} cannot be read automatically: looked up by hand on {date}. Always check the company's own list before you send.": "Prezzi, tempi e cambi vengono controllati ogni giorno. Quelli di {list} non si possono leggere in automatico: cercati a mano il {date}. Controlla sempre il listino dell'azienda prima di spedire.",
+  "My games": "I miei giochi",
+  "Magic: from": "Magic: da",
+  "kept up to date by its readers.": "tenuta aggiornata dai suoi lettori.",
+  "Everything is updated once a day.": "Tutto si aggiorna una volta al giorno.",
+  "Everything is updated once a day, and again when someone opens the app after eight hours. Cardmarket itself gives out new prices once a day.": "Tutto si aggiorna una volta al giorno, e di nuovo quando qualcuno apre l'app dopo otto ore. Cardmarket stesso pubblica prezzi nuovi una volta al giorno.",
+  "Open the plan": "Apri il piano",
+  "Put it in the calendar and plan it": "Mettila in calendario e pianificala",
+  "Dates not out yet": "Date non ancora uscite",
+  "Tap a fair to see what there is for cards. Put it in the calendar to plan what to buy, trade and play there.": "Tocca una fiera per vedere cosa c'\xE8 per le carte. Mettila in calendario per pianificare cosa comprare, scambiare e giocare l\xEC.",
+  "Which fairs": "Quali fiere",
+  "Only cards": "Solo carte",
+  "Only cards.": "Solo carte.",
+  "Another fair": "Un'altra fiera",
+  "From the fairs' own sites, most of them read again every few days. What there is for cards was written down by hand on {date}, often from the last edition: always check the official site before you book.": "Dai siti ufficiali delle fiere, quasi tutti riletti ogni pochi giorni. Cosa c'\xE8 per le carte \xE8 scritto a mano il {date}, spesso in base all'ultima edizione: controlla sempre il sito ufficiale prima di prenotare.",
+  "Card shows in Germany:": "Fiere di carte in Germania:",
+  "New ones there appear by themselves.": "Quelle nuove compaiono da sole.",
+  "Nobody lists every fair in Europe in a way the app may read, so small ones can be missing. Add those yourself.": "Nessuno pubblica tutte le fiere d'Europa in un modo che l'app possa leggere, quindi le pi\xF9 piccole possono mancare. Aggiungile tu.",
+  "Read about it": "Leggi l'articolo",
+  "Official site": "Sito ufficiale",
+  "Games: {list}": "Giochi: {list}",
+  "Open {hours}": "Orario {hours}",
+  "Ticket {price}": "Biglietto {price}",
+  "We found no site of the organiser, only this article.": "Non abbiamo trovato un sito dell'organizzatore, solo questo articolo.",
+  "Plan it": "Pianificala",
+  "{n} to buy": "{n} da comprare",
+  "{n} to trade or sell": "{n} da scambiare o vendere",
+  "{n} tournament": "{n} torneo",
+  "{n} tournaments": "{n} tornei",
+  "Traded": "Scambiata",
+  "Done: {name}": "Fatto: {name}",
+  "This event is no longer in the calendar": "Questo evento non \xE8 pi\xF9 in calendario",
+  "Open the calendar": "Apri il calendario",
+  "over": "finita",
+  "The official site now says {days}.": "Il sito ufficiale ora dice {days}.",
+  "Change it here too": "Cambia anche qui",
+  "Map": "Mappa",
+  "To buy": "Da comprare",
+  "Card or box": "Carta o box",
+  "About {price} for what is left, at the usual prices.": "Circa {price} per ci\xF2 che manca, ai prezzi abituali.",
+  "Which cards or boxes do you want to look for there?": "Quali carte o box vuoi cercare l\xEC?",
+  "Add the one on your wanted list": "Aggiungi quella che stai cercando",
+  "Add the {n} on your wanted list": "Aggiungi le {n} che stai cercando",
+  "To trade or sell": "Da scambiare o vendere",
+  "From your collection": "Dalla collezione",
+  "Worth about {price} in all.": "In tutto valgono circa {price}.",
+  "What do you want to bring along?": "Cosa vuoi portare con te?",
+  "Tournaments you want to play there. The programme is on the official site.": "I tornei che vuoi giocare l\xEC. Il programma \xE8 sul sito ufficiale.",
+  "In the same town on those days:": "Nella stessa citt\xE0 in quei giorni:",
+  "What do you bring?": "Cosa porti?",
+  "Add to the plan": "Aggiungi al piano",
+  "Everything you have is in the plan already.": "Tutto quello che hai \xE8 gi\xE0 nel piano.",
+  "There is nothing in the collection yet.": "Non c'\xE8 ancora niente nella collezione.",
+  "Tick at least one.": "Spuntane almeno una.",
+  "put {n} item to trade or sell in the plan for {name}": "ha messo {n} oggetto da scambiare o vendere nel piano per {name}",
+  "put {n} items to trade or sell in the plan for {name}": "ha messo {n} oggetti da scambiare o vendere nel piano per {name}",
+  "Tournament to play": "Torneo da giocare",
+  "e.g. One Piece side event": "es. torneo secondario di One Piece",
+  "Day": "Giorno",
+  "Not sure yet": "Non so ancora",
+  "Entry fee, deck to bring\u2026": "Quota, mazzo da portare\u2026",
+  "At most, each": "Al massimo, l'una",
+  "Open its page": "Apri la sua pagina",
+  "Take it off the plan": "Togli dal piano",
+  "took {name} off the plan for {fair}": "ha tolto {name} dal piano per {fair}",
+  "changed {name} in the plan for {fair}": "ha modificato {name} nel piano per {fair}",
+  "put {name} in the plan for {fair}": "ha messo {name} nel piano per {fair}",
+  "put {name} back in the plan for {fair}": "ha rimesso {name} nel piano per {fair}",
+  "ticked off {name} for {fair}": "ha spuntato {name} per {fair}",
+  "put {n} wanted card in the plan for {name}": "ha messo {n} carta cercata nel piano per {name}",
+  "put {n} wanted cards in the plan for {name}": "ha messo {n} carte cercate nel piano per {name}",
+  "Upcoming fairs": "Prossime fiere",
+  "With official sites and what there is for cards": "Con i siti ufficiali e cosa c'\xE8 per le carte",
+  "To buy there": "Da comprare l\xEC",
+  "Fairs": "Fiere",
+  "Where, when, and what you want to buy or trade there": "Dove, quando e cosa vuoi comprare o scambiare l\xEC",
+  "Tap to plan what to buy, trade and play": "Tocca per pianificare cosa comprare, scambiare e giocare",
+  "Dates last checked on {date}.": "Date controllate l'ultima volta il {date}."
 };
 
 // src/core/match.js
@@ -4025,16 +4105,16 @@ function standIn(row, cat) {
   let by = likeOf.get(cat);
   if (!by) {
     by = /* @__PURE__ */ new Map();
-    const put = (k, r) => {
+    const put2 = (k, r) => {
       const a = by.get(k);
       if (a) a.push(r);
       else by.set(k, [r]);
     };
     for (const r of cat.rows) if (r[7]) {
-      if (r[3]) put(boxKey(r), r);
+      if (r[3]) put2(boxKey(r), r);
       else {
-        put(cardKey(r), r);
-        put(nameKey(r), r);
+        put2(cardKey(r), r);
+        put2(nameKey(r), r);
       }
     }
     likeOf.set(cat, by);
@@ -4886,8 +4966,8 @@ function riotRecap(html, id) {
     if (part === "legend" && !row.deck) row.deck = c.name;
     (part === "sideboard" ? row.side : row.main).push(c);
   });
-  const title = plain4((/<title[^>]*>([^<]*)/.exec(html) || [])[1] || id).replace(/\s*[-–|].*$/, ""), town = (/^(.*?)(?:[’']s?)? Top Decks$/i.exec(title) || /Best Decks out of (.+)$/i.exec(title) || [])[1], cup = (/^Best Ofs? for (?:the )?(.+)$/i.exec(title) || [])[1];
-  return { id, u: RIOT + NEWS + id + "/", n: town ? `Regional Qualifier ${town}` : cup || title, d: (/"datePublished"\s*:\s*"(\d{4}-\d\d-\d\d)/.exec(html) || [])[1] || "", p: field.reduce((a, [, n]) => a + n, 0), h: "Riot Games", field, rows: rows2.filter((r, i) => r.deck && r.main.length > 10 && rows2.findIndex((x) => x.p === r.p && x.deck === r.deck) === i) };
+  const title = plain4((/<title[^>]*>([^<]*)/.exec(html) || [])[1] || id).replace(/\s*[-–|].*$/, ""), town2 = (/^(.*?)(?:[’']s?)? Top Decks$/i.exec(title) || /Best Decks out of (.+)$/i.exec(title) || [])[1], cup = (/^Best Ofs? for (?:the )?(.+)$/i.exec(title) || [])[1];
+  return { id, u: RIOT + NEWS + id + "/", n: town2 ? `Regional Qualifier ${town2}` : cup || title, d: (/"datePublished"\s*:\s*"(\d{4}-\d\d-\d\d)/.exec(html) || [])[1] || "", p: field.reduce((a, [, n]) => a + n, 0), h: "Riot Games", field, rows: rows2.filter((r, i) => r.deck && r.main.length > 10 && rows2.findIndex((x) => x.p === r.p && x.deck === r.deck) === i) };
 }
 var DISNEY = "https://disneylorcana.com";
 var lorcanaLinks = (html) => [...new Set([...String(html).matchAll(/https:\/\/disneylorcana\.com\/en\/news\/(20\d\d\/\d\d\/[a-z0-9-]*recap[a-z0-9-]*)/g)].map((m) => m[1]))];
@@ -6708,7 +6788,7 @@ function addPublisher(cat, list2, { west: west2 = null } = {}) {
   const alsoJapanese = new Set(cat.rows.filter((r) => r[3] === 1 && japanese(r)).map((r) => words(exp[r[2]])));
   for (const r of cat.rows) {
     if (r[3] !== 1 || r[7]) continue;
-    const put = (code2, own) => {
+    const put2 = (code2, own) => {
       if (own) {
         r[7] = code2;
         delete like[r[0]];
@@ -6720,7 +6800,7 @@ function addPublisher(cat, list2, { west: west2 = null } = {}) {
     };
     const fixed = cat.game === "pokemon" && japan_default[r[0]];
     if (fixed) {
-      put(`https://www.pokemon-card.com${fixed.replace("~", "")}`, fixed[0] !== "~");
+      put2(`https://www.pokemon-card.com${fixed.replace("~", "")}`, fixed[0] !== "~");
       continue;
     }
     if (!list2.length || /\bcase\b|\b\d+ ?x\b|sleeved|bonus pack|binder|only\b/i.test(r[1])) continue;
@@ -6729,7 +6809,7 @@ function addPublisher(cat, list2, { west: west2 = null } = {}) {
     let hit = japanese(r) ? byCode.get(code) : null;
     if (!hit && cat.game === "yugioh" && set2 && (japanese(r) || !(abroad.has(set2) || alsoJapanese.has(set2)))) hit = byName.get(type === "deck" ? words(r[1]) : set2);
     if (!hit || type === "deck" !== (hit[2] === "deck")) continue;
-    put(hit[3], type === hit[2]);
+    put2(hit[3], type === hit[2]);
   }
   return n;
 }
@@ -7262,8 +7342,8 @@ function digest({ details, standings, pairings }, find) {
   for (const s of standings) {
     const id = s.deck && s.deck.id || "";
     if (id && !at2.has(id)) at2.set(id, decks.push([id, s.deck.name || id]) - 1);
-    const cards = cardsIn(s.decklist), flat = cards.flatMap((c) => [find(c) || String(c.name).slice(0, 60), +c.count || 1]);
-    const li = cards.length && flat.filter((x) => typeof x === "string").length <= 3 ? lists.push(flat) - 1 : -1;
+    const cards = cardsIn(s.decklist), flat2 = cards.flatMap((c) => [find(c) || String(c.name).slice(0, 60), +c.count || 1]);
+    const li = cards.length && flat2.filter((x) => typeof x === "string").length <= 3 ? lists.push(flat2) - 1 : -1;
     seat.set(s.player, who.push([String(s.name || "").slice(0, 30), String(s.country || "").slice(0, 2), id ? at2.get(id) : -1, +s.placing || 0, li]) - 1);
   }
   const rounds = [...new Set(pairings.map((p) => (+p.phase || 1) * 1e3 + (+p.round || 0)))].sort((a, b) => a - b), final = new Map(rounds.map((r, i) => [r, i + 1]));
@@ -8225,11 +8305,11 @@ var Module = (() => {
     var ENVIRONMENT_IS_WORKER = typeof importScripts == "function";
     var ENVIRONMENT_IS_NODE = typeof process == "object" && typeof process.versions == "object" && typeof process.versions.node == "string";
     var scriptDirectory = "";
-    function locateFile(path17) {
+    function locateFile(path18) {
       if (Module2["locateFile"]) {
-        return Module2["locateFile"](path17, scriptDirectory);
+        return Module2["locateFile"](path18, scriptDirectory);
       }
-      return scriptDirectory + path17;
+      return scriptDirectory + path18;
     }
     var read_, readAsync, readBinary, setWindowTitle;
     if (ENVIRONMENT_IS_WEB || ENVIRONMENT_IS_WORKER) {
@@ -10712,6 +10792,82 @@ function lorcanaEvents(html, u = DISNEY2) {
   });
   return out;
 }
+var WIKI = "https://mtg.wiki/page/";
+var EVENTS = "https://magic.gg/events";
+var CITY = {
+  "Washington, D.C.": "US",
+  "Mexico City": "MX",
+  "S\xE3o Paulo": "BR",
+  "Buenos Aires": "AR",
+  Santiago: "CL",
+  Bangkok: "TH",
+  Singapore: "SG",
+  Manila: "PH",
+  "Kuala Lumpur": "MY",
+  Melbourne: "AU",
+  Sydney: "AU",
+  Brisbane: "AU",
+  Auckland: "NZ",
+  "Taipei City": "TW",
+  Taipei: "TW",
+  Bilbao: "ES",
+  Madrid: "ES",
+  Barcelona: "ES",
+  Valencia: "ES",
+  Ghent: "BE",
+  Brussels: "BE",
+  Bologna: "IT",
+  Milan: "IT",
+  Rome: "IT",
+  Turin: "IT",
+  Naples: "IT",
+  Lyon: "FR",
+  Paris: "FR",
+  Lille: "FR",
+  Prague: "CZ",
+  Utrecht: "NL",
+  Amsterdam: "NL",
+  Hamburg: "DE",
+  Frankfurt: "DE",
+  Berlin: "DE",
+  Dortmund: "DE",
+  London: "GB",
+  Birmingham: "GB",
+  Athens: "GR",
+  Sofia: "BG",
+  Vienna: "AT",
+  Warsaw: "PL",
+  Zagreb: "HR",
+  Copenhagen: "DK",
+  Stockholm: "SE",
+  Lisbon: "PT"
+};
+var REGION = { USA: "US", Canada: "CA", Japan: "JP", China: "CN", Taipei: "TW" };
+function magicEvents2(html) {
+  const l = linesOf(html), text2 = l.join(" "), out = [], add = (x) => out.push({ g: "magic", u: EVENTS, ...x });
+  const land = (city) => {
+    for (let i = text2.indexOf(`${city}, `); i >= 0; i = text2.indexOf(`${city}, `, i + 1)) {
+      const m = /^(?:the )?([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?)/.exec(text2.slice(i + city.length + 2));
+      const c = m && (COUNTRY.get(m[1].toLowerCase()) || COUNTRY.get(m[1].split(" ")[0].toLowerCase()));
+      if (c) return c;
+    }
+    return CITY[city] || "";
+  };
+  l.forEach((x, i) => {
+    const days = /^Date:/.test(l[i + 1] || "") && readDays(l[i + 1]);
+    if (days) {
+      const rc = /^RC (.+?) \(([^)]+)\)/.exec(x), sp = /^Spotlight:? (.+?)\s*,\s*(.+)$/.exec(x), f = (/^Format: (.+)/.exec(l[i + 2] || "") || [])[1] || "";
+      if (rc) add({ n: `Regional Championship ${rc[2]}`, d: days[0], e: days[1], p: rc[2], c: REGION[rc[1].replace(/ \d+$/, "")] || CITY[rc[2]] || "", t: "Regional" });
+      else if (sp) add({ n: `Magic Spotlight${sp[1] === "TBA" ? /Team/.test(f) ? ": Team Limited" : "" : `: ${sp[1]}`}`, d: days[0], e: days[1], p: sp[2].replace("D.C.", "DC"), c: land(sp[2]), u: SPOT, t: (/(Limited|Modern|Pioneer|Standard)/.exec(f) || [])[1] || "" });
+      return;
+    }
+    const m = /takes place (?:on )?([A-Z][a-z]+ [^,]+, 20\d\d),? at MagicCon ([A-Z][\w. ]+?)(?:, | in (?:the )?)([A-Z][A-Za-z ]+)/.exec(x), when = m && readDays(m[1]);
+    if (!when) return;
+    const pt = [l[i - 1], l[i - 2]].find((y) => /^Pro Tour /.test(y || ""));
+    add({ n: /^World Championship/.test(x) ? "Magic World Championship" : pt || "Pro Tour", d: when[0], e: when[1], p: m[2], c: COUNTRY.get(m[3].trim().toLowerCase()) || "", t: "International" });
+  });
+  return out;
+}
 var SPOT = "https://magic.gg/spotlight";
 var YCS = "https://www.yugioh-card.com/eu/events/";
 var NA = "https://www.yugioh-card.com/en/events/";
@@ -10786,6 +10942,23 @@ async function findUpcoming({ games, before: before2, today: today2, get: get3 =
       }
       return out;
     },
+    magic: async () => {
+      const y = +today2.slice(0, 4), out = [];
+      for (const a of [y - 1, y, y + 1]) {
+        const b = String(a + 1).slice(2), page = (dash) => load3(`${WIKI}${encodeURIComponent(`${a}${dash}${b}`)}_Premier_Play_Season`, get3, wait * 4);
+        try {
+          out.push(...magicEvents2(await page("\u2013").catch((e) => {
+            if (e.no) return page("-");
+            throw e;
+          })));
+        } catch (e) {
+          if (!e.no) throw e;
+        }
+        await pause(wait);
+      }
+      if (tidy(out, today2).length < 3) throw new Error("hardly any dates on the page");
+      return out;
+    },
     lorcana: async () => lorcanaEvents(await load3(DISNEY2, get3, wait * 4))
   };
   async function bandai(g) {
@@ -10804,7 +10977,7 @@ async function findUpcoming({ games, before: before2, today: today2, get: get3 =
     return out;
   }
   await Promise.all(games.map(async (g) => {
-    if (HAND[g]) {
+    if (HAND[g] && !jobs[g]) {
       all.push(...byHand(g));
       return;
     }
@@ -10818,17 +10991,546 @@ async function findUpcoming({ games, before: before2, today: today2, get: get3 =
     if (tidy(found, today2).length) {
       if (!part.has(g) || !read[g]) read[g] = today2;
       all.push(...found);
-    } else all.push(...(old.ev || []).filter((x) => x.g === g).map(({ k, ...x }) => x));
+    } else if (HAND[g] && !read[g]) all.push(...byHand(g));
+    else all.push(...(old.ev || []).filter((x) => x.g === g).map(({ k, ...x }) => x));
   }));
   const ev = tidy(all, today2), n = {};
   for (const x of ev) n[x.g] = (n[x.g] || 0) + 1;
   log2("upcoming tournaments:", Object.entries(n).map(([g, c]) => `${g} ${c}`).join(", ") || "none");
-  return { updated: today2, read, hand: Object.fromEntries(games.filter((g) => HAND[g]).map((g) => [g, HAND[g][0]])), ev };
+  return { updated: today2, read, hand: Object.fromEntries(games.filter((g) => HAND[g] && !read[g]).map((g) => [g, HAND[g][0]])), ev };
+}
+
+// src/core/fairs.js
+var FAIRS_CHECKED = "2026-12-29";
+var ALL = ["pokemon", "magic", "yugioh", "onepiece"];
+var FAIRS = [
+  { k: "roma-card-show", x: 1, n: "Roma Card Show", c: "IT", p: "Roma", v: "iH Hotels Roma Z3", d: "2027-01-23", e: "2027-01-24", u: "https://www.corrierenerd.it/roma-card-show-2027/", off: 1, g: ALL, h: "10:00\u201319:00", i: ["Only cards: singles, graded cards, sealed boxes and supplies. First edition.", "Solo carte: singole, gradate, box sigillati e accessori. Prima edizione."] },
+  { k: "nerd-show", n: "Nerd Show", c: "IT", p: "Bologna", d: "2027-01-23", e: "2027-01-24", u: "https://www.nerdshow.it/", g: ["onepiece"], i: ["Comics and games. One Piece Card Game tournaments were on the 2025 programme.", "Fumetti e giochi. Nel programma 2025 c'erano tornei di One Piece Card Game."] },
+  { k: "cerea-comics", n: "Cerea Comics & Games", c: "IT", p: "Cerea", v: "Area Exp", d: "2027-02-13", e: "2027-02-14", u: "https://www.fieredelfumetto.it/cerea-comics-games", i: ["Comics fair with stands selling collectible cards.", "Fiera del fumetto con stand di carte collezionabili."] },
+  { k: "cardfest-milano", x: 1, n: "CardFest Milano", c: "IT", p: "Milano", v: "Parco Esposizioni Novegro", d: "2027-02-19", e: "2027-02-20", u: "https://cardfest.it/", page: "https://cardfest.it/?lang=it", i: ["Only cards: over a hundred tables to buy, sell and trade, and a trade night. Private collectors can book a table.", "Solo carte: oltre cento tavoli per comprare, vendere e scambiare, pi\xF9 una serata di scambi. Anche i privati possono prenotare un tavolo."] },
+  { k: "cannes-jeux", n: "Festival International des Jeux", c: "FR", p: "Cannes", d: "2027-02-26", e: "2027-02-28", u: "https://www.festivaldesjeux-cannes.com/", i: ["Big games festival, collectible cards included.", "Grande festival del gioco, carte collezionabili comprese."] },
+  { k: "udine-comics", n: "Udine Comics & Games", c: "IT", p: "Udine", d: "2027-03-06", e: "2027-03-07", u: "https://www.fieredelfumetto.it/udine-comics-games", i: ["Comics fair with stands selling collectible cards.", "Fiera del fumetto con stand di carte collezionabili."] },
+  { k: "lucca-collezionando", n: "Lucca Collezionando", c: "IT", p: "Lucca", d: "2027-03-13", e: "2027-03-14", u: "https://www.luccacollezionando.com/", i: ["For collectors: comics, vintage toys and eleven stands only for trading cards at the last count.", "Per collezionisti: fumetti, giocattoli d'epoca e undici stand dedicati alle carte, secondo il sito."] },
+  { k: "romics-spring", n: "Romics", c: "IT", p: "Roma", v: "Fiera Roma", d: "2027-04-08", e: "2027-04-11", u: "https://www.romics.it/it", page: "https://www.romics.it/it/diventa-espositore-romics-38", g: ["pokemon", "onepiece"], i: ["Comics and games. Card game sellers take part; Pok\xE9mon and One Piece had many stands last time.", "Fumetti e giochi. Ci sono venditori di giochi di carte; l'ultima volta molti stand di Pok\xE9mon e One Piece."] },
+  { k: "london-card-show-xl", x: 1, n: "London Card Show XL", c: "GB", p: "London", v: "ExCeL", d: "2027-04-16", e: "2027-04-18", u: "https://www.excel.london/visitor/whats-on/london-card-show-xl", hand: 1, i: ["Only cards: sellers, a trade area and grading companies that take cards on the spot.", "Solo carte: venditori, area scambi e aziende di gradazione che ritirano le carte sul posto."] },
+  { k: "ancona-comics", n: "Ancona Comics & Games", c: "IT", p: "Ancona", v: "Mole Vanvitelliana", d: "2027-04-17", e: "2027-04-18", u: "https://www.fieredelfumetto.it/ancona-comics-games", i: ["Comics fair with stands selling collectible cards.", "Fiera del fumetto con stand di carte collezionabili."] },
+  { k: "play-bologna", n: "Play \u2013 Festival del Gioco", c: "IT", p: "Bologna", d: "2027-04-23", e: "2027-04-25", u: "https://www.play-festival.it/", g: ["yugioh"], i: ["Italy's big games festival. In 2025 it had a large area for card games and hosted the Yu-Gi-Oh! Italian Open.", "Il grande festival italiano del gioco. Nel 2025 aveva una grande area per i giochi di carte e ospitava l'Italian Open di Yu-Gi-Oh!"] },
+  { k: "comicon-napoli", n: "Comicon Napoli", c: "IT", p: "Napoli", v: "Mostra d'Oltremare", d: "2027-04-29", e: "2027-05-02", u: "https://napoli.comicon.it/", i: ["Pop culture festival with an area for board and card games.", "Festival di cultura pop con un'area per giochi da tavolo e di carte."] },
+  { k: "milano-comics", n: "Milano Comics & Games", c: "IT", p: "Busto Arsizio", v: "Malpensa Fiere", d: "2027-05-08", e: "2027-05-09", u: "https://www.fieredelfumetto.it/milano-comics-games", i: ["Comics fair with stands selling collectible cards.", "Fiera del fumetto con stand di carte collezionabili."] },
+  { k: "fantasy-basel", n: "Fantasy Basel", c: "CH", p: "Basel", d: "2027-05-15", e: "2027-05-17", u: "https://www.fantasybasel.ch/en/brettspiele-tcg-tabletop", g: ["magic"], i: ["Comic Con with its own area for trading card games.", "Comic Con con un'area apposta per i giochi di carte collezionabili."] },
+  { k: "cardvention", x: 1, n: "Cardvention 6", c: "DE", p: "Karlsruhe", v: "Messe Karlsruhe", d: "2027-05-22", e: "", u: "https://gs-grading.com/pages/cardvention6", h: "10:00\u201318:00", i: ["Only cards: collectors' tables, box breaks, grading by GSG on the spot. Free trade night the evening before.", "Solo carte: tavoli di collezionisti, box break, gradazione GSG sul posto. La sera prima, scambi con ingresso gratuito."] },
+  { k: "cardfest-roma", x: 1, n: "CardFest Roma", c: "IT", p: "Roma", d: "2027-05-28", e: "2027-05-29", u: "https://cardfest.it/", page: "https://cardfest.it/?lang=it", i: ["Only cards: tables to buy, sell and trade. Announced, details still to come.", "Solo carte: tavoli per comprare, vendere e scambiare. Annunciata, i dettagli devono ancora uscire."] },
+  { k: "etna-comics", n: "Etna Comics", c: "IT", p: "Catania", v: "Le Ciminiere", d: "2027-06-02", e: "2027-06-06", u: "https://etnacomics.com/", hand: 1, g: ["magic"], i: ["Comics and games, with a games area. Magic had guests there in 2026.", "Fumetti e giochi, con area games. Nel 2026 c'erano ospiti dal mondo di Magic."] },
+  { k: "uk-games-expo", n: "UK Games Expo", c: "GB", p: "Birmingham", v: "NEC", d: "2027-06-04", e: "2027-06-06", u: "https://www.ukgamesexpo.co.uk/", g: ["lorcana", "onepiece", "dragonball"], i: ["Big games fair. In 2026 there were Lorcana, One Piece and Dragon Ball tournaments.", "Grande fiera del gioco. Nel 2026 c'erano tornei di Lorcana, One Piece e Dragon Ball."] },
+  { k: "comicon-bergamo", n: "Comicon Bergamo", c: "IT", p: "Bergamo", d: "2027-06-25", e: "2027-06-27", u: "https://bergamo.comicon.it/", page: "https://www.comicon.it/", i: ["Pop culture festival with card games. In 2026 there was a talk on grading and collecting cards.", "Festival di cultura pop con giochi di carte. Nel 2026 c'era un incontro su gradazione e collezionismo."] },
+  { k: "dokomi", n: "DoKomi", c: "DE", p: "D\xFCsseldorf", d: "2027-07-09", e: "2027-07-11", u: "https://www.dokomi.de/en/", g: [...ALL, "lorcana"], i: ["Anime and Japan expo with a card game area and tournaments.", "Fiera di anime e Giappone con un'area per i giochi di carte e tornei."] },
+  { k: "cardfest-napoli", x: 1, n: "CardFest Napoli", c: "IT", p: "Napoli", d: "2027-09-24", e: "2027-09-25", u: "https://cardfest.it/", page: "https://cardfest.it/?lang=it", i: ["Only cards: tables to buy, sell and trade. Announced, details still to come.", "Solo carte: tavoli per comprare, vendere e scambiare. Annunciata, i dettagli devono ancora uscire."] },
+  { k: "spiel-essen", n: "SPIEL Essen", c: "DE", p: "Essen", v: "Messe Essen", d: "2027-10-21", e: "2027-10-24", u: "https://www.spiel-essen.de/en/", g: ["onepiece"], i: ["The biggest games fair. In 2026 One Piece Card Game had its own shop and demos there.", "La fiera del gioco pi\xF9 grande. Nel 2026 One Piece Card Game aveva l\xEC il suo negozio e le demo."] },
+  { k: "lucca-comics", n: "Lucca Comics & Games", c: "IT", p: "Lucca", d: "2027-10-28", e: "2027-11-01", u: "https://www.luccacomicsandgames.com/", g: ["pokemon", "magic", "onepiece", "dragonball"], i: ["Italy's biggest. In 2026: Bandai tournaments (One Piece, Dragon Ball), a Pok\xE9mon hall and Magic artists.", "La pi\xF9 grande in Italia. Nel 2026: tornei Bandai (One Piece, Dragon Ball), uno spazio Pok\xE9mon e artisti di Magic."] },
+  { k: "collect-it", x: 1, n: "Collect IT", c: "IT", p: "Milano", d: "", e: "", u: "https://www.instagram.com/collectit.cardshow/", i: ["Only cards. In 2026 it was in Rome in May and in Milan in September.", "Solo carte. Nel 2026 era a Roma a maggio e a Milano a settembre."] }
+];
+var OWN = Object.fromEntries(FAIRS.map((f) => [f.k, f]));
+var TOWN = { milan: "milano", rome: "roma", naples: "napoli", turin: "torino", florence: "firenze", venice: "venezia", londra: "london", cologne: "koln", munich: "munchen", basle: "basel", basilea: "basel", colonia: "koln", francoforte: "frankfurt", "frankfurt am main": "frankfurt" };
+var town = (s) => {
+  const x = String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  return TOWN[x] || x;
+};
+
+// robot/fairs.js
+var UA4 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
+var DAY = 864e5;
+var EVERY = 3;
+var MONTHS3 = ["jan|gen|ene", "feb|fev|f\xE9v", "mar|m\xE4r|maer", "apr|avr|abr", "may|mai|mag", "jun|giu|juin", "jul|lug|juil", "aug|ago|ao\xFB|aou", "sep|set", "oct|ott|okt", "nov", "dec|dic|dez|d\xE9c"].map((x) => new RegExp(`^(?:${x})`, "i"));
+var MON = "(jan|gen|ene|feb|fev|f\xE9v|mar|m\xE4r|maer|apr|avr|abr|may|mai|mag|jun|giu|juin|jul|lug|juil|aug|ago|ao\xFB|aou|sep|set|oct|ott|okt|nov|dec|dic|dez|d\xE9c)[a-z\xE0-\xFF]*";
+var month = (s) => MONTHS3.findIndex((re) => re.test(s));
+var iso2 = (y, m, d) => {
+  const x = new Date(Date.UTC(y, m, d));
+  return m >= 0 && x.getUTCMonth() === m && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : "";
+};
+var WEEKDAYS = /(?<![\p{L}])(?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|sa|so|fr|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\.?,?(?![\p{L}])/giu;
+function spans(text2) {
+  const s = plain4(text2).replace(WEEKDAYS, " ").replace(/(\d)\s*[°º]/g, "$1").replace(/(\d)(?:st|nd|rd|th)\b/gi, "$1").replace(/[‐-―−~/&]/g, "-").replace(/(?<=[\p{L}\d.\s])\s(?:e|al|all'|au|to|bis|und|and|et|a|until)\s+(?=\d)/giu, " - ").replace(/\s+/g, " "), out = [];
+  const add = (y, m1, d1, m2, d2) => {
+    const e = iso2(y, m2, d2), d = iso2(m1 > m2 ? y - 1 : y, m1, d1);
+    if (d && e && e >= d && Date.parse(e) - Date.parse(d) < 11 * DAY) out.push([d, e === d ? "" : e]);
+  };
+  for (const m of s.matchAll(new RegExp(`(?<![\\d.])(\\d{1,2})\\.?\\s*(?:${MON}\\.?\\s*)?-\\s*(?:\\d{1,2}\\s*-\\s*)?(\\d{1,2})\\.?\\s*${MON}\\.?,?\\s*(20\\d\\d)`, "gi"))) add(+m[5], month(m[2] || m[4]), +m[1], month(m[4]), +m[3]);
+  for (const m of s.matchAll(new RegExp(`\\b${MON}\\.?\\s*(\\d{1,2})\\s*-\\s*(?:${MON}\\.?\\s*)?(\\d{1,2}),?\\s*(20\\d\\d)`, "gi"))) add(+m[5], month(m[1]), +m[2], month(m[3] || m[1]), +m[4]);
+  for (const m of s.matchAll(/(?<![\d.])(\d{1,2})\.\s*(?:(\d{1,2})\.\s*)?-\s*(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d\d)/g)) add(+m[5], +(m[2] || m[4]) - 1, +m[1], +m[4] - 1, +m[3]);
+  for (const m of s.matchAll(new RegExp(`(?<![\\d.-])(?<!-\\s)(\\d{1,2})\\.?\\s*${MON}\\.?,?\\s*(20\\d\\d)`, "gi"))) add(+m[3], month(m[2]), +m[1], month(m[2]), +m[1]);
+  for (const m of s.matchAll(new RegExp(`(20\\d\\d)\\s+(\\d{1,2})\\s+${MON}\\s*(\\d{1,2})\\s+${MON}`, "gi"))) add(+m[1], month(m[3]), +m[2], month(m[5]), +m[4]);
+  return out;
+}
+var long = (d, e) => (e ? (Date.parse(e) - Date.parse(d)) / DAY : 0) + 1;
+var dayOfYear = (d) => (Date.parse(d) - Date.UTC(+d.slice(0, 4), 0, 1)) / DAY;
+function daysOf(fair2, text2, today2) {
+  if (!fair2.d) return null;
+  const fits4 = (x) => {
+    const gap = Math.abs(dayOfYear(x[0]) - dayOfYear(fair2.d));
+    return (x[1] || x[0]) >= today2 && Date.parse(x[0]) - Date.parse(today2) < 550 * DAY && Math.abs(long(...x) - long(fair2.d, fair2.e)) <= 1 && long(fair2.d, fair2.e) === 1 === (long(...x) === 1) && Math.min(gap, 365 - gap) <= 45;
+  };
+  const n = /* @__PURE__ */ new Map();
+  for (const x of spans(text2).filter(fits4)) {
+    const k = x.join("|");
+    n.set(k, (n.get(k) || 0) + 1);
+  }
+  if (n.has(`${fair2.d}|${fair2.e || ""}`)) return [fair2.d, fair2.e || ""];
+  const best = [...n].sort((a, b) => a[0].slice(0, 4) - b[0].slice(0, 4) || b[1] - a[1])[0];
+  return best ? best[0].split("|") : null;
+}
+var CARDS = /\btcg\b|trading.?card|card.?(?:show|fest|vention|mad|con\b)|sammelkarten|kartenmesse|pok[eé]mon.?karten/i;
+var GAME = { pokemon: /pok[eé]mon/i, magic: /magic/i, yugioh: /yu-?gi/i, onepiece: /one piece/i, lorcana: /lorcana/i, dragonball: /dragon ?ball/i, riftbound: /riftbound/i };
+var LIST = "https://retrofinder.de/api/events";
+var web = (u) => /^https:\/\/[^\s"'<>]+$/.test(u || "") ? u : "";
+function showOf(x) {
+  const about = `${x.titel} ${x.beschreibung || ""}`, day2 = (s) => String(s || "").slice(0, 10), hour = (s) => String(s || "").slice(11, 16), d = day2(x.start_at), e = day2(x.end_at), l = x.location || {};
+  if (!x.slug || !/^\d{4}-\d\d-\d\d$/.test(d)) return null;
+  return {
+    k: `r-${x.slug}`,
+    x: 1,
+    n: plain4(x.titel).replace(/\s+[–-]\s+(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+20\d\d$/, "").replace(/\s+[–-]\s+(?=[^–-]+$)/, " ").slice(0, 70),
+    c: l.land || "DE",
+    p: plain4(l.stadt || x.stadt || "").replace(/ am Main$/, ""),
+    v: plain4(l.name || x.location_name || ""),
+    d,
+    e: e > d ? e : "",
+    u: web(x.quelle_url) || web((x.veranstalter || {}).webseite) || `https://retrofinder.de/event/${x.slug}/`,
+    g: Object.keys(GAME).filter((g) => GAME[g].test(about)),
+    h: hour(x.start_at) && hour(x.end_at) ? `${hour(x.start_at)}\u2013${hour(x.end_at)}` : "",
+    ...+x.eintritt_eur > 0 ? { eur: +x.eintritt_eur } : {},
+    by: "retrofinder"
+  };
+}
+async function findFairs({ before: before2, today: today2, get: get3 = fetch, log: log2 = console.log, wait = 400 }) {
+  const old = before2("fairs.json") || { ev: [], read: {}, tried: {} }, was = Object.fromEntries((old.ev || []).map((x) => [x.k, x])), read = { ...old.read || {} }, tried = { ...old.tried || {} };
+  if (old.updated === today2) return old;
+  const load4 = async (u, json) => {
+    const r = await get3(u, { headers: UA4, signal: AbortSignal.timeout(2e4) });
+    if (!r.ok) throw new Error(`${r.status} for ${u}`);
+    return json ? r.json() : r.text();
+  };
+  const pages2 = /* @__PURE__ */ new Map(), silent = [], due = (k) => !tried[k] || Date.parse(today2) - Date.parse(tried[k]) >= EVERY * DAY;
+  const sites = /* @__PURE__ */ new Map();
+  for (const f of FAIRS) {
+    const u = f.page || f.u;
+    if (f.d && !f.off && !f.hand && due(f.k)) {
+      const h = new URL(u).host;
+      sites.set(h, /* @__PURE__ */ new Set([...sites.get(h) || [], u]));
+    }
+  }
+  await Promise.all([...sites.values()].map(async (us) => {
+    for (const u of us) {
+      try {
+        pages2.set(u, await load4(u));
+      } catch (e) {
+        log2("fairs:", e.message);
+      }
+      await pause(wait);
+    }
+  }));
+  const own = FAIRS.map((f) => {
+    const html = pages2.get(f.page || f.u), kept = was[f.k];
+    let { d, e } = f;
+    if (kept && kept.d && read[f.k] && read[f.k] >= FAIRS_CHECKED) ({ d, e } = kept);
+    if (html) {
+      tried[f.k] = today2;
+      const x = daysOf({ ...f, d, e }, html, today2);
+      if (x) {
+        [d, e] = x;
+        read[f.k] = today2;
+      } else silent.push(f.k);
+    }
+    const { page, off, hand, i, ...rest } = f;
+    return { ...rest, d, e: e || "" };
+  });
+  let shows;
+  try {
+    const all = await load4(LIST, true), next = (Array.isArray(all) ? all : []).filter((x) => x && x.status !== "abgesagt" && String(x.end_at || x.start_at).slice(0, 10) >= today2 && CARDS.test(`${x.titel} ${x.reihe_name || ""} ${x.veranstalter_name || ""}`));
+    if (!Array.isArray(all) || !all.length) throw new Error("the list of card shows is empty");
+    shows = [];
+    for (const x of next.slice(0, 40)) {
+      await pause(wait);
+      shows.push(showOf(await load4(`${LIST}/${encodeURIComponent(x.slug)}`, true).catch(() => x)));
+    }
+    shows = shows.filter(Boolean);
+  } catch (e) {
+    log2("fairs:", e.message);
+    shows = (old.ev || []).filter((x) => x.by === "retrofinder" && (x.e || x.d) >= today2);
+  }
+  shows = shows.filter((x) => !own.some((f) => f.d && f.d <= (x.e || x.d) && (f.e || f.d) >= x.d && town(f.p) === town(x.p) && f.x));
+  log2(`fairs: ${own.length} known, ${pages2.size} pages read, ${shows.length} card shows from the open list${silent.length ? `, no days found for ${silent.join(", ")}` : ""}`);
+  return { updated: today2, read, tried, ev: [...own, ...shows] };
+}
+
+// robot/graders.js
+import fs14 from "node:fs";
+import path14 from "node:path";
+
+// src/core/graders.js
+var RATES = { EUR: 1, USD: 1 / 1.0677, GBP: 1 / 0.83538 };
+var COMPANIES2 = [
+  {
+    id: "PSA",
+    sale: 5416,
+    at: "DE",
+    city: ["Frankfurt", "Francoforte"],
+    cur: "EUR",
+    seen: 0,
+    url: "https://www.psacard.com/services/tradingcardgrading",
+    ask: null,
+    back: () => null,
+    tiers: [["Value", 39.99, 90, 100, 450, 1], ["Standard", 59.99, 70, 80, 900, 1], ["Priority", 79.99, 50, 60, 1300, 1], ["Express", 199, 25, 30, 2500, 1], ["Super Express", 349, 25, 30, 5e3, 1], ["Premier", 599, 25, 30, 1e4, 1]],
+    best: ["Easiest to sell again", "La pi\xF9 facile da rivendere"],
+    good: [["The best known: most buyers, and the price others are measured by", "La pi\xF9 conosciuta: pi\xF9 compratori, ed \xE8 il prezzo con cui si confrontano le altre"], ["Grades in Frankfurt since September 2026: no customs", "Da settembre 2026 grada a Francoforte: niente dogana"]],
+    bad: [["Slow and dear", "Lenta e cara"], ["Reviews complain about long waits and support that does not answer", "Nelle recensioni ci si lamenta di attese lunghe e di un'assistenza che non risponde"], ["No separate grades for corners, edges, surface and centering", "Nessun voto separato per angoli, bordi, superficie e centratura"]],
+    rules: [["Soft sleeve and semi-rigid holder. No toploaders", "Bustina morbida e custodia semirigida. Niente toploader"], ["If the graded card is worth more than the level allows, you pay the difference", "Se la carta gradata vale pi\xF9 del limite del livello, paghi la differenza"], ["Does not take English Mega Hyper Rare Pok\xE9mon cards", "Non accetta le Mega Hyper Rare Pok\xE9mon in inglese"], ["For a 10: about 55/45 on the front, 75/25 on the back", "Per un 10: circa 55/45 sul fronte, 75/25 sul retro"]]
+  },
+  {
+    id: "CGC",
+    sale: 845,
+    at: "DE",
+    city: ["Munich", "Monaco"],
+    cur: "EUR",
+    seen: 1,
+    url: "https://www.cgccards.com/submit/services-fees/cgc-grading/",
+    ask: [0.8, 89],
+    back: (n) => n <= 5 ? 38.08 : 41.65,
+    tiers: [["Bulk", 20.23, 85, 85, 500, 25], ["Economy", 22.61, 45, 50, 1e3, 1], ["Standard", 61.88, 10, 50, 3e3, 1], ["Express", 113.05, 5, 50, 1e4, 1]],
+    best: ["Known everywhere, for less than PSA", "Conosciuta ovunque, a meno di PSA"],
+    good: [["Grades in Munich, every language, VAT included", "Grada a Monaco, tutte le lingue, IVA inclusa"], ["Has half grades and two kinds of 10 (Pristine is the rarer one)", "Ha i mezzi voti e due tipi di 10 (Pristine \xE8 il pi\xF9 raro)"]],
+    bad: [["Sending back costs about 38 \u20AC even for one card: worth it from about ten", "La rispedizione costa circa 38 \u20AC anche per una carta: conviene da una decina in su"], ["A 10 is asked for less than a PSA 10", "Un 10 \xE8 in vendita a meno di un PSA 10"]],
+    rules: [["Soft sleeve and semi-rigid holder", "Bustina morbida e custodia semirigida"], ['Mega Hyper Rare Pok\xE9mon cards only get "Authentic", without a grade', 'Le Mega Hyper Rare Pok\xE9mon ricevono solo "Authentic", senza voto'], ["Pristine 10 wants 50/50, Gem Mint 10 about 55/45", "Il Pristine 10 vuole 50/50, il Gem Mint 10 circa 55/45"]]
+  },
+  {
+    id: "BGS",
+    sale: 3522,
+    name: "Beckett (BGS)",
+    at: "DE",
+    city: ["Lage", "Lage"],
+    cur: "EUR",
+    seen: 0,
+    url: "https://www.beckett.com/grading",
+    ask: [1.23, 92],
+    back: () => null,
+    tiers: [["Base", 22.95, 75, 120, 0, 1, "p"], ["Express", 89.95, 15, 15, 0, 1]],
+    best: ["For a card that looks perfect", "Per una carta che sembra perfetta"],
+    good: [["Four separate grades on the label", "Quattro voti separati sull'etichetta"], ["The Black Label (four times 10) is worth more than any other 10", "La Black Label (quattro volte 10) vale pi\xF9 di ogni altro 10"]],
+    bad: [["The cheap level is often closed: check before you pack", "Il livello economico \xE8 spesso chiuso: controlla prima di imballare"], ["A 9.5 usually sells for less than a PSA 10", "Un 9.5 di solito si vende a meno di un PSA 10"], ["Reviews complain about long waits", "Nelle recensioni ci si lamenta delle attese lunghe"]],
+    rules: [["Soft sleeve and semi-rigid holder", "Bustina morbida e custodia semirigida"], ["For a 10: 50/50 on the front, 60/40 on the back", "Per un 10: 50/50 sul fronte, 60/40 sul retro"]]
+  },
+  {
+    id: "GRAAD",
+    sale: 2139,
+    at: "IT",
+    city: ["Milan", "Milano"],
+    cur: "EUR",
+    seen: 1,
+    url: "https://www.graad.eu/en/services-and-prices/graad-standard",
+    ask: [0.71, 273],
+    back: () => null,
+    tiers: [["15 days", 20, 15, 15, 0, 1], ["15 days, 10+", 18, 15, 15, 0, 10], ["15 days, 31+", 16.81, 15, 15, 0, 31], ["10 days", 25, 10, 10, 0, 1], ["5 days", 32, 5, 5, 0, 1], ["1 day", 42, 1, 1, 0, 1], ["Same day", 54, 0, 0, 0, 1]],
+    best: ["Fast, in Italy, one price whatever the card is worth", "Veloce, in Italia, un prezzo unico qualunque sia il valore"],
+    good: [["Weeks instead of months", "Settimane invece di mesi"], ["The best known Italian one: many on sale at Italian sellers", "La pi\xF9 conosciuta tra le italiane: molte in vendita dai venditori italiani"], ["Free return in Italy above 200 \u20AC", "Rispedizione gratuita in Italia sopra i 200 \u20AC"]],
+    bad: [["Little known outside Italy", "Poco conosciuta fuori dall'Italia"], ["A 10 is asked for clearly less than a PSA 10", "Un 10 \xE8 in vendita a molto meno di un PSA 10"]],
+    rules: [["Takes toploaders and gives your sleeves back", "Accetta i toploader e ti restituisce le bustine"], ["Separate grades only in your account, not on the label", "Voti separati solo nella tua area, non sull'etichetta"]]
+  },
+  {
+    id: "AiGrading",
+    sale: 785,
+    at: "IT",
+    city: ["Padua", "Padova"],
+    cur: "EUR",
+    seen: 0,
+    url: "https://aigrading.com/",
+    ask: [0.88, 106],
+    back: () => null,
+    tiers: [["Basic", 20, 20, 60, 0, 1], ["Smart", 22, 20, 60, 0, 1], ["Fast / Pro", 45, 5, 5, 0, 1]],
+    best: ["Hand it in at a shop in Italy", "Si consegna in negozio, in Italia"],
+    good: [["Many shops in Italy take your cards", "Molti negozi in Italia ritirano le carte"], ["A chip in the label shows the certificate on the phone", "Un chip nell'etichetta mostra il certificato sul telefono"]],
+    bad: [["Can take from a few weeks to three months", "Pu\xF2 metterci da poche settimane a tre mesi"], ["Little known abroad", "Poco conosciuta all'estero"]],
+    rules: [["Cardboard box only: a padded envelope cancels the order", "Solo scatola di cartone: con una busta imbottita l'ordine viene annullato"], ["Its shipping protection is not an insurance", "La sua protezione della spedizione non \xE8 un'assicurazione"]]
+  },
+  {
+    id: "Vertex",
+    sale: 0,
+    at: "IT",
+    city: ["Trieste", "Trieste"],
+    cur: "EUR",
+    seen: 1,
+    url: "https://vertexgrading.com/",
+    ask: null,
+    back: () => null,
+    tiers: [["Grading", 18, 10, 20, 0, 1]],
+    best: ["Cheap, with four separate grades", "Economica, con quattro voti separati"],
+    good: [["A code on the label shows every flaw it found", "Un codice sull'etichetta mostra ogni difetto trovato"], ["Label that continues the picture of the card", "Etichetta che continua il disegno della carta"]],
+    bad: [["Very new: hardly any on sale, so hard to say what they sell for", "Molto recente: quasi nessuna in vendita, difficile dire a quanto si vendono"]],
+    rules: [["Takes toploaders", "Accetta i toploader"], ["Its best 10 (Pristine-V) wants 51/49 on the front", "Il suo 10 migliore (Pristine-V) vuole 51/49 sul fronte"]]
+  },
+  {
+    id: "AP Grading",
+    sale: 11,
+    at: "DE",
+    city: null,
+    cur: "EUR",
+    seen: 1,
+    url: "https://www.apgrading.net/",
+    ask: null,
+    back: (n) => n * 19.9 >= 79 ? 0 : 15.99,
+    tiers: [["Standard", 19.9, 3, 5, 0, 1]],
+    best: ["The quickest at a normal price", "La pi\xF9 rapida a un prezzo normale"],
+    good: [["About a week, one price for every card", "Circa una settimana, un prezzo unico per ogni carta"], ["Insured return is free from four cards", "Rispedizione assicurata gratuita da quattro carte"]],
+    bad: [["Small: few on sale, so few buyers look for it", "Piccola: poche in vendita, quindi pochi la cercano"]],
+    rules: [["Soft sleeve and semi-rigid holder", "Bustina morbida e custodia semirigida"]]
+  },
+  {
+    id: "CCC",
+    sale: 5,
+    at: "FR",
+    city: ["Paris", "Parigi"],
+    cur: "EUR",
+    seen: 1,
+    url: "https://cccgrading.com/en/prices",
+    ask: null,
+    back: () => null,
+    tiers: [["Up to 50 \u20AC", 20, 20, 25, 50, 1], ["Up to 100 \u20AC", 23, 20, 25, 100, 1], ["Up to 500 \u20AC", 27, 20, 25, 500, 1], ["Above 500 \u20AC", 31, 20, 25, 0, 1], ["Express, up to 50 \u20AC", 25, 10, 10, 50, 1], ["Express, up to 100 \u20AC", 28, 10, 10, 100, 1], ["Express, up to 500 \u20AC", 32, 10, 10, 500, 1], ["Express, above 500 \u20AC", 36, 10, 10, 0, 1]],
+    best: ["Explains the grade in detail", "Spiega il voto nei dettagli"],
+    good: [["A full report on why the card got its grade (free above 100 \u20AC)", "Un rapporto completo sul perch\xE9 del voto (gratis sopra i 100 \u20AC)"], ["Puts cards from other companies into its own case for 20 \u20AC", "Trasferisce nella sua custodia le carte di altre aziende per 20 \u20AC"]],
+    bad: [["Mostly known in France", "Conosciuta soprattutto in Francia"], ["When it is full, only the express level can be ordered", "Quando \xE8 piena si pu\xF2 ordinare solo il livello express"]],
+    rules: [["The price goes by the value you declare", "Il prezzo dipende dal valore che dichiari"], ["Insurance is extra: 2% of the value", "L'assicurazione \xE8 a parte: 2% del valore"]]
+  },
+  {
+    id: "PCA",
+    sale: 23,
+    at: "FR",
+    city: ["Paris", "Parigi"],
+    cur: "EUR",
+    seen: 0,
+    url: "https://www.pcagrade.com/",
+    ask: null,
+    back: () => null,
+    tiers: [["Standard", 19.9, 10, 20, 0, 1]],
+    best: ["The best known French one", "La pi\xF9 conosciuta tra le francesi"],
+    good: [["Two to four weeks, no customs", "Da due a quattro settimane, niente dogana"], ["Has a 9.5 and a 10+", "Ha il 9.5 e il 10+"]],
+    bad: [["Few on sale outside France", "Poche in vendita fuori dalla Francia"]],
+    rules: [["Its own price list could not be read: check it before you send", "Il suo listino non si \xE8 potuto leggere: controllalo prima di spedire"]]
+  },
+  {
+    id: "ACE",
+    sale: 26,
+    at: "GB",
+    city: null,
+    cur: "GBP",
+    seen: 1,
+    url: "https://acegrading.com/pricing",
+    ask: null,
+    back: () => null,
+    tiers: [["Core", 12, 75, 75, 0, 1, "m"], ["Value", 14, 60, 60, 0, 1, "m"], ["Basic", 18, 30, 30, 0, 1], ["Standard", 22, 15, 15, 0, 1], ["Premier", 28, 10, 10, 0, 1], ["Ultra", 50, 5, 5, 0, 1], ["Luxury", 100, 2, 2, 0, 1]],
+    best: ["Coloured labels, liked in Britain", "Etichette colorate, apprezzata nel Regno Unito"],
+    good: [["About 4.5 out of 5 on Trustpilot from 1,350 reviews: quick, and tells you where your cards are", "Circa 4,5 su 5 su Trustpilot con 1.350 recensioni: rapida, e dice a che punto sono le carte"], ["Labels made to match the card", "Etichette abbinate alla carta"]],
+    bad: [["Outside the EU: customs papers both ways, and tax when they come back", "Fuori dall'UE: documenti doganali all'andata e al ritorno, e tasse al rientro"], ["The bad reviews are about delays", "Le recensioni negative parlano di ritardi"]],
+    rules: [["The two cheapest levels are for members", "I due livelli pi\xF9 economici sono per gli iscritti"]]
+  },
+  {
+    id: "TAG",
+    sale: 6,
+    at: "US",
+    city: null,
+    cur: "USD",
+    seen: 0,
+    url: "https://taggrading.com/pages/pricing",
+    ask: null,
+    back: () => null,
+    tiers: [["Value", 29.95, 90, 90, 0, 10], ["Base", 34.95, 60, 60, 0, 1], ["Standard", 49.95, 45, 45, 0, 1], ["Priority", 63.95, 30, 30, 0, 1], ["Express", 149.95, 10, 10, 0, 1], ["Premier", 299.95, 3, 5, 0, 1]],
+    best: ["Measured by machine, with a full report", "Misurata da una macchina, con rapporto completo"],
+    good: [["A score up to 1000 and pictures of every flaw", "Un punteggio fino a 1000 e le foto di ogni difetto"], ["Never charges more because a card is worth more", "Non fa mai pagare di pi\xF9 perch\xE9 la carta vale di pi\xF9"]],
+    bad: [["In America: customs, tax and dear shipping", "In America: dogana, tasse e spedizione cara"], ["Levels sell out for months", "I livelli restano esauriti per mesi"], ["Fewer buyers than PSA", "Meno compratori di PSA"]],
+    rules: [["No Yu-Gi-Oh! and nothing from before 1989", "Niente Yu-Gi-Oh! e niente di prima del 1989"]]
+  },
+  {
+    id: "SGC",
+    sale: 5,
+    at: "US",
+    city: null,
+    cur: "USD",
+    seen: 0,
+    url: "https://www.gosgc.com/",
+    ask: null,
+    back: () => null,
+    tiers: [["Standard", 50, 40, 40, 1500, 1], ["Standard, up to $3,500", 85, 40, 40, 3500, 1], ["Expedited", 150, 2, 3, 3500, 1], ["Expedited, up to $7,500", 250, 2, 3, 7500, 1]],
+    best: ["For old cards and sports cards", "Per carte vecchie e carte sportive"],
+    good: [["Two or three days if you pay for it", "Due o tre giorni, se li paghi"], ["Black frame that suits old cards", "Cornice nera che sta bene sulle carte vecchie"]],
+    bad: [["In America: customs, tax and dear shipping", "In America: dogana, tasse e spedizione cara"], ["Rarely used for card games in Europe", "Poco usata in Europa per i giochi di carte"]],
+    rules: [["Soft sleeve and semi-rigid holder", "Bustina morbida e custodia semirigida"]]
+  }
+];
+var WRITTEN = COMPANIES2.map((c) => ({ sale: c.sale, ask: c.ask, tiers: c.tiers.map((x) => [...x]) }));
+var RATED = { ...RATES };
+
+// robot/graders.js
+var UA5 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)", Accept: "text/html,application/xml" };
+var ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
+var PAGES2 = {
+  CGC: "https://www.cgccards.de/submit/services-fees/cgc-grading/",
+  ACE: "https://acegrading.com/pricing",
+  GRAAD: "https://www.graad.eu/en/services-and-prices/graad-standard",
+  CCC: "https://cccgrading.com/en/prices",
+  Vertex: "https://vertexgrading.com/",
+  PSA: "https://slabbed.eu/grading/prices"
+};
+var amount = (s) => {
+  const x = String(s).replace(/[^\d.,]/g, "").replace(/[.,]$/, ""), m = /^(.*)[.,](\d{2})$/.exec(x);
+  return m ? +`${m[1].replace(/[.,]/g, "")}.${m[2]}` : +x.replace(/[.,]/g, "");
+};
+var flat = (html) => linesOf(html).join(" ").replace(/\s+/g, " ");
+var cents = (n) => Math.round(n * 100) / 100;
+var READ = {
+  CGC(html) {
+    const s = flat(html), out = {}, tiers = COMPANIES2.find((c) => c.id === "CGC").tiers;
+    for (const k of ["Bulk", "Economy", "Standard", "Express"]) {
+      const m = new RegExp(`\\b${k}\\b(?:(?!Durchlaufzeit).)*?Max\\. Wert pro Karte \\(EUR\\) ([\\d.,]+) ?\u20AC Geb\xFChr pro Karte \\(EUR; inkl\\. MwSt\\) ([\\d.,]+) ?\u20AC.*?Durchlaufzeit \\(Arbeitstage\\) (\\d+) Tage`).exec(s);
+      if (m) out[k] = [amount(m[2]), Math.min(tiers.find((x) => x[0] === k)[2], +m[3]), +m[3], amount(m[1])];
+    }
+    return out;
+  },
+  ACE(html) {
+    const s = flat(html), out = {};
+    for (const k of ["Core", "Value", "Basic", "Standard", "Premier", "Ultra", "Luxury"]) {
+      const m = new RegExp(`\\b${k} (?:(?!\xA3).){5,90}\xA3 ?([\\d.,]+)(?:(?!\xA3).){0,40}?(\\d+) days`).exec(s);
+      if (m) out[k] = [amount(m[1]), +m[2], +m[2]];
+    }
+    return out;
+  },
+  GRAAD(html) {
+    const all = flat(html), s = all.slice(Math.max(0, all.search(/Standard Grading QNT/))).split(/\bComics\b/)[0], row = (a) => {
+      const m = new RegExp(`${a} ((?:[\\d.,]+ ?\u20AC ?){5})`).exec(s);
+      return m ? m[1].split("\u20AC").map(amount).slice(0, 5) : [];
+    };
+    const one = row("1 - 9"), ten = row("10 - 30"), many = row("31 - \u221E"), out = {};
+    if (!/15 (?:working |business )?days.*10 (?:working |business )?days.*5 (?:working |business )?days.*same day/i.test(s)) return {};
+    [["15 days", one[0]], ["15 days, 10+", ten[0]], ["15 days, 31+", many[0]], ["10 days", one[1]], ["5 days", one[2]], ["1 day", one[3]], ["Same day", one[4]]].forEach(([k, n]) => {
+      if (n) out[k] = [n];
+    });
+    return out;
+  },
+  CCC(html) {
+    const s = flat(html), out = {}, base = {}, plus = /Express Processing in 10 business days \+ ?([\d.,]+) ?(?:€|&euro;)/.exec(s);
+    for (const [k, a] of [["p to 50 \u20AC", "1 to 50\u20AC"], ["p to 100 \u20AC", "51 to 100\u20AC"], ["p to 500 \u20AC", "101 to 500\u20AC"], ["bove 500 \u20AC", "501\u20AC and more"]]) {
+      const m = new RegExp(`${a}.*?([\\d.,]+) ?\u20AC ?/ Card`).exec(s);
+      if (m) base[k] = amount(m[1]);
+    }
+    for (const [k, n] of Object.entries(base)) {
+      const b = k[0] === "p";
+      out[(b ? "U" : "A") + k] = [n];
+      if (plus) out[`Express, ${b ? "u" : "a"}${k}`] = [cents(n + amount(plus[1]))];
+    }
+    return out;
+  },
+  Vertex(html) {
+    const m = /costa ([\d.,]+) ?€ per carta/i.exec(flat(html));
+    return m ? { Grading: [amount(m[1])] } : {};
+  },
+  // A shop that adds 5% to PSA's own list.
+  PSA(html) {
+    const s = flat(html), out = {};
+    for (const k of ["Value", "Standard", "Priority", "Express", "Super Express", "Premier"]) {
+      const m = new RegExp(`\\bPSA ${k} (\\d+)-(\\d+) business days \u20AC([\\d.,]+)`).exec(s);
+      if (m) out[k] = [cents(amount(m[3]) / 1.05), +m[1], +m[2]];
+    }
+    return out;
+  }
+};
+function checked(id, got, was = {}) {
+  const c = COMPANIES2.find((x) => x.id === id), ok = {}, moves = [];
+  for (const [k, x] of Object.entries(got)) {
+    const tier = c.tiers.find((y) => y[0] === k), old = was[k] && was[k][0] || tier && tier[1];
+    if (!tier || !(x[0] >= old / 2 && x[0] <= old * 2)) continue;
+    const days = x.slice(1, 3).every((d) => Number.isInteger(d) && d >= 0 && d <= 400);
+    ok[k] = days ? x : [x[0]];
+    moves.push(x[0] / old);
+  }
+  const n = Object.keys(ok).length;
+  if (n * 3 < c.tiers.length * 2) return null;
+  if (id === "PSA" && n > 2 && Math.abs(moves[0] - 1) > 4e-3 && moves.every((m) => Math.abs(m - moves[0]) < 4e-3)) return null;
+  return ok;
+}
+async function findGraders({ before: before2, today: today2, get: get3 = fetch, log: log2 = console.log }) {
+  const old = before2("graders.json") || {}, out = { ...old, updated: today2, c: { ...old.c || {} } };
+  if (old.updated === today2 && old.done) return old;
+  const load4 = async (u) => {
+    const r = await get3(u, { headers: UA5, signal: AbortSignal.timeout(3e4) });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.text();
+  };
+  const texts = /* @__PURE__ */ new Map(), missed2 = [];
+  await Promise.all([ECB, ...new Set(Object.values(PAGES2))].map(async (u) => {
+    try {
+      texts.set(u, await load4(u));
+    } catch (e) {
+      log2(`grading: ${new URL(u).host}: ${e.message}`);
+    }
+  }));
+  const x = texts.get(ECB) || "", rate = (k) => +(new RegExp(`currency='${k}' rate='([\\d.]+)'`).exec(x) || [])[1], usd = rate("USD"), gbp = rate("GBP");
+  if (usd > 0.5 && usd < 2.5 && gbp > 0.4 && gbp < 1.6) {
+    out.rates = { USD: usd, GBP: gbp };
+    out.rateDay = (/time='([\d-]+)'/.exec(x) || [])[1] || today2;
+  }
+  for (const [id, u] of Object.entries(PAGES2)) {
+    let t2 = null;
+    try {
+      t2 = texts.has(u) ? checked(id, READ[id](texts.get(u)), ((old.c || {})[id] || {}).t) : null;
+    } catch (e) {
+      log2(`grading: ${id}: ${e.message}`);
+    }
+    if (t2) out.c[id] = { at: today2, t: t2 };
+    else missed2.push(id);
+  }
+  out.done = missed2.length ? 0 : 1;
+  log2(`grading companies: ${Object.keys(PAGES2).length - missed2.length} read${missed2.length ? `, as before: ${missed2.join(", ")}` : ""}, 1 \u20AC = ${out.rates ? `${out.rates.USD} $` : "as before"}`);
+  return out;
+}
+function market(files) {
+  const sale = {}, ratio = {};
+  for (const f of files) for (const { l } of Object.values(f && f.cards || {})) {
+    const tens = /* @__PURE__ */ new Map();
+    for (const [co, grade, lang2, foil, price2, copies] of l) {
+      sale[co] = (sale[co] || 0) + copies;
+      if (/^10\b/.test(String(grade)) && price2 > 0) {
+        const k = `${lang2}|${foil}`, m = tens.get(k) || tens.set(k, {}).get(k);
+        m[co] = Math.min(m[co] || Infinity, price2);
+      }
+    }
+    for (const m of tens.values()) if (m.PSA) {
+      for (const [co, p] of Object.entries(m)) if (co !== "PSA") (ratio[co] ||= []).push(p / m.PSA);
+    }
+  }
+  const ask = {};
+  for (const [co, r] of Object.entries(ratio)) if (r.length >= 40) {
+    r.sort((a, b) => a - b);
+    ask[co] = [cents(r[Math.floor(r.length / 2)]), r.length];
+  }
+  return { sale, ask };
+}
+function saveGraders(list2, { out, games = [], log: log2 = console.log }) {
+  if (!list2) return;
+  const files = games.map((g) => {
+    try {
+      return JSON.parse(fs14.readFileSync(path14.join(out, `graded-${g}.json`), "utf8"));
+    } catch {
+      return null;
+    }
+  }).filter(Boolean);
+  const m = files.length ? market(files) : null;
+  if (m && (m.sale.PSA || 0) > 500) {
+    list2.sale = m.sale;
+    list2.ask = m.ask;
+    log2(`grading: ${Object.entries(m.ask).map(([k, [r, n]]) => `${k} ${r} (${n})`).join(", ") || "no comparison"}, ${m.sale.PSA} PSA on sale`);
+  }
+  fs14.writeFileSync(path14.join(out, "graders.json"), JSON.stringify(list2));
 }
 
 // robot/keep.js
-import fs14 from "node:fs";
-import path14 from "node:path";
+import fs15 from "node:fs";
+import path15 from "node:path";
 var MAPS = ["exp", "expLang", "expCode", "expTotal", "expDate", "expIt"];
 function keepGame(game, before2, catalogs, log2) {
   const old = before2(`catalog-${game}.json`);
@@ -10874,13 +11576,13 @@ var PER_GAME = ["catalog-?.json", "facts-?.json", "artists-?.json", "artists-log
 var FOR_SALE = ["langs-?.json", "graded-?.json"];
 function carryOver({ out, raw: raw2, games, offers = false, log: log2 }) {
   if (!raw2) return [];
-  const want = [...games.flatMap((g) => [...PER_GAME, ...offers ? FOR_SALE : []].map((f) => f.replace("?", g))), "releases.json", "upcoming.json", ...offers ? ["conditions.json", "offers.json.gz"] : []], kept = [];
+  const want = [...games.flatMap((g) => [...PER_GAME, ...offers ? FOR_SALE : []].map((f) => f.replace("?", g))), "releases.json", "upcoming.json", "graders.json", "fairs.json", ...offers ? ["conditions.json", "offers.json.gz"] : []], kept = [];
   for (const f of want) {
-    const to = path14.join(out, f);
-    if (fs14.existsSync(to)) continue;
+    const to = path15.join(out, f);
+    if (fs15.existsSync(to)) continue;
     const b = raw2(f);
     if (b && b.length) {
-      fs14.writeFileSync(to, b);
+      fs15.writeFileSync(to, b);
       kept.push(f);
     }
   }
@@ -10889,8 +11591,8 @@ function carryOver({ out, raw: raw2, games, offers = false, log: log2 }) {
 }
 
 // robot/setnames.js
-import fs15 from "node:fs";
-import path15 from "node:path";
+import fs16 from "node:fs";
+import path16 from "node:path";
 var same2 = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 function nameSets({ rows: rows2, exp }, of) {
   const sets = /* @__PURE__ */ new Map(), of1 = /* @__PURE__ */ new Map(), taken = new Set(Object.values(exp).filter(Boolean).map(same2)), found = {};
@@ -10914,10 +11616,10 @@ function nameSets({ rows: rows2, exp }, of) {
   }
   return found;
 }
-var fileOf4 = (hist) => path15.join(hist, "setnames.json");
+var fileOf4 = (hist) => path16.join(hist, "setnames.json");
 function knownNames(hist) {
   try {
-    return JSON.parse(fs15.readFileSync(fileOf4(hist), "utf8")) || {};
+    return JSON.parse(fs16.readFileSync(fileOf4(hist), "utf8")) || {};
   } catch {
     return {};
   }
@@ -10947,15 +11649,15 @@ function learnNames(hist, res, catalogs) {
     }
     if (Object.keys(found).length) done.set(game, Object.keys(found).length);
   }
-  if (n) fs15.writeFileSync(fileOf4(hist), JSON.stringify(known));
+  if (n) fs16.writeFileSync(fileOf4(hist), JSON.stringify(known));
   return done;
 }
 
 // robot/update.src.mjs
 var BEGAN = Date.now();
 var ROOT = process.env.DATA_DIR || ".";
-var OUT = path16.join(ROOT, "_market");
-var HIST = path16.join(ROOT, "history");
+var OUT = path17.join(ROOT, "_market");
+var HIST = path17.join(ROOT, "history");
 var BASE = process.env.CM_BASE || "https://downloads.s3.cardmarket.com/productCatalog";
 var TCGCSV = process.env.TCGCSV_BASE || "https://tcgcsv.com/tcgplayer";
 var APP = process.env.APP_BASE || "https://edus1898.github.io/sleeved";
@@ -10964,7 +11666,7 @@ var today = process.env.ROBOT_DATE || isoDate(/* @__PURE__ */ new Date());
 var before = lastPublished(ROOT);
 var readJson = (p, fallback) => {
   try {
-    return JSON.parse(fs16.readFileSync(p, "utf8"));
+    return JSON.parse(fs17.readFileSync(p, "utf8"));
   } catch {
     return fallback;
   }
@@ -11068,9 +11770,9 @@ function expansionLabels(sealed) {
 }
 function loadHistory() {
   const all = {};
-  if (!fs16.existsSync(HIST)) return all;
-  for (const f of fs16.readdirSync(HIST).filter((x) => /^\d{4}-\d{2}\.json$/.test(x)).sort()) {
-    const j = readJson(path16.join(HIST, f), {});
+  if (!fs17.existsSync(HIST)) return all;
+  for (const f of fs17.readdirSync(HIST).filter((x) => /^\d{4}-\d{2}\.json$/.test(x)).sort()) {
+    const j = readJson(path17.join(HIST, f), {});
     for (const key of Object.keys(j)) Object.assign(all[key] ||= {}, j[key]);
   }
   return all;
@@ -11263,16 +11965,16 @@ function resolveOrderImages(state, catalogsByGame, checkDate = today) {
   return out;
 }
 async function main() {
-  const config = readJson(path16.join(ROOT, "robot", "config.json"), {});
+  const config = readJson(path17.join(ROOT, "robot", "config.json"), {});
   const games = gamesFor(config);
-  const state = normalize(readJson(path16.join(ROOT, "data.json"), {}));
+  const state = normalize(readJson(path17.join(ROOT, "data.json"), {}));
   const allProducts = list(state, "products");
   const products = allProducts.filter((p) => p.cm && p.cm.id && p.kind !== "graded");
   setLang(config.language === "it" ? "it" : "en", config.language === "it" ? IT : {});
-  fs16.mkdirSync(OUT, { recursive: true });
-  fs16.mkdirSync(HIST, { recursive: true });
-  const month = today.slice(0, 7);
-  const shardPath = path16.join(HIST, `${month}.json`);
+  fs17.mkdirSync(OUT, { recursive: true });
+  fs17.mkdirSync(HIST, { recursive: true });
+  const month2 = today.slice(0, 7);
+  const shardPath = path17.join(HIST, `${month2}.json`);
   const shard = readJson(shardPath, {});
   const quotes = {};
   let priced = 0;
@@ -11287,6 +11989,15 @@ async function main() {
     log("upcoming tournaments skipped:", e.message);
     return before("upcoming.json");
   });
+  const grading = process.env.CM_BASE || config.catalog === false ? null : findGraders({ before, today, log }).catch((e) => {
+    log("grading companies skipped:", e.message);
+    return before("graders.json");
+  });
+  const fairs = process.env.CM_BASE || config.catalog === false ? null : findFairs({ before, today, log }).catch((e) => {
+    log("fairs skipped:", e.message);
+    return before("fairs.json");
+  });
+  const last = before("tracked.json") || {}, again = last.full === today;
   const drawn = process.env.CM_BASE || config.catalog === false ? {} : readArtists({ games: chosen, before, hist: HIST, out: OUT, today, log });
   for (const [game, id] of Object.entries(games)) {
     if (!id) continue;
@@ -11342,7 +12053,7 @@ async function main() {
         add(singles, 0);
         const expLang = {}, expCode = {}, expTotal = {}, expDate = {}, west2 = /* @__PURE__ */ new Set(), facts = new Facts(game);
         if (shouldEnrich) {
-          const complete = (last) => completeCatalog(game, out, exp, { tcgcsvBase: TCGCSV, getJson, log, expLang, expCode, expTotal, expDate, west: west2, last });
+          const complete = (last2) => completeCatalog(game, out, exp, { tcgcsvBase: TCGCSV, getJson, log, expLang, expCode, expTotal, expDate, west: west2, last: last2 });
           if (game !== "pokemon") await complete(false);
           if (game === "pokemon") await enrichPokemonCatalog(out, exp, { tcgcsvBase: TCGCSV, getJson, log, trouble: () => {
             missed++;
@@ -11430,7 +12141,7 @@ async function main() {
         if (Object.keys(expTotal).length) catPayload.expTotal = expTotal;
         if (Object.keys(expDate).length) catPayload.expDate = expDate;
         if (Object.keys(like).length) catPayload.like = like;
-        saveCatalog.set(game, () => fs16.writeFileSync(path16.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload)));
+        saveCatalog.set(game, () => fs17.writeFileSync(path17.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload)));
         saveCatalog.get(game)();
         log(`${game}: catalog with ${out.length} products`);
       }
@@ -11440,7 +12151,7 @@ async function main() {
   const ctBase = process.env.CT_BASE || "https://api.cardtrader.com/api/v2";
   let asks = null, finds = {};
   if (ctToken) {
-    const bpPath = path16.join(HIST, "ct-blueprints.json");
+    const bpPath = path17.join(HIST, "ct-blueprints.json");
     const bpCache = readJson(bpPath, {});
     try {
       const entries = entriesByNumber(before("offers.json.gz"), catalogsByGame);
@@ -11450,13 +12161,13 @@ async function main() {
         quotes[k] = q;
         (shard[k] ||= {})[today] = [q.trend, q.low, null, null, null];
       }
-      fs16.writeFileSync(bpPath, JSON.stringify(bpCache));
+      fs17.writeFileSync(bpPath, JSON.stringify(bpCache));
       finds = await findCopies(state, { ask: ctClient({ token: ctToken, baseUrl: ctBase }), entries, bpCache, log });
     } catch (e) {
       log("cardtrader lookup failed:", e.message);
     }
   }
-  fs16.writeFileSync(shardPath, JSON.stringify(shard));
+  fs17.writeFileSync(shardPath, JSON.stringify(shard));
   const history = loadHistory();
   const updated = (/* @__PURE__ */ new Date()).toISOString();
   const tracked = buildTracked(history, quotes, updated);
@@ -11472,14 +12183,14 @@ async function main() {
     log("japanese prices skipped:", e.message);
   }
   if (config.pictures !== false) {
-    const imgPath = path16.join(HIST, "images.json");
+    const imgPath = path17.join(HIST, "images.json");
     const cache = readJson(imgPath, {});
     try {
       await findImages(allProducts, cache, catalogImgs, catalogsByGame);
     } catch (e) {
       log("picture lookup failed:", e.message);
     }
-    fs16.writeFileSync(imgPath, JSON.stringify(cache));
+    fs17.writeFileSync(imgPath, JSON.stringify(cache));
     tracked.img = {};
     for (const p of allProducts) {
       const c = cache[p.id];
@@ -11519,14 +12230,15 @@ async function main() {
     try {
       const list2 = await findReleases({ games: [...catalogsByGame.keys()], catalogs: catalogsByGame, before: before("releases.json"), today, tcgcsvBase: TCGCSV, getJson, log }), pubs = /* @__PURE__ */ new Map();
       for (const g of catalogsByGame.keys()) pubs.set(g, await readPublisher(g, { hist: HIST, today }));
-      fs16.writeFileSync(path16.join(OUT, "releases.json"), JSON.stringify(await releasePictures(list2, { pubs, log })));
+      fs17.writeFileSync(path17.join(OUT, "releases.json"), JSON.stringify(await releasePictures(list2, { pubs, log })));
     } catch (e) {
       log("releases skipped:", e.message);
     }
   }
   tracked.orderImg = resolveOrderImages(state, catalogsByGame, today);
   tracked.orderChecked = today;
-  fs16.writeFileSync(path16.join(OUT, "tracked.json"), JSON.stringify(tracked));
+  if (again) tracked.full = today;
+  fs17.writeFileSync(path17.join(OUT, "tracked.json"), JSON.stringify(tracked));
   log(`${priced} of ${products.length} tracked products priced for ${today}`);
   const s = settings(state);
   const nf = new Intl.NumberFormat(config.language === "it" ? "it-IT" : "en-IE", { style: "currency", currency: s.currency || "EUR" });
@@ -11547,13 +12259,16 @@ async function main() {
   }
   const news = newsFor(state, { book: book2, finds, today, IT });
   for (const n of news) if (n.kind === "copy") lines.push(n.text(config.language === "it" ? "it" : "en"));
-  if (lines.length) await notify(lines.join("\n"));
+  const told = String(last.updated || "").slice(0, 10) === (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) && Array.isArray(last.told) ? last.told : [], fresh = lines.filter((x) => !told.includes(x));
+  tracked.told = [...told, ...fresh].slice(-200);
+  fs17.writeFileSync(path17.join(OUT, "tracked.json"), JSON.stringify(tracked));
+  if (fresh.length) await notify(fresh.join("\n"));
   if (pushKeys) {
     try {
       const { gone } = await pushAll(list(state, "phones"), news, { keys: pushKeys, hist: HIST, today, title: s.groupName || "Sleeved", log });
       if (gone.length) {
         tracked.push.gone = gone;
-        fs16.writeFileSync(path16.join(OUT, "tracked.json"), JSON.stringify(tracked));
+        fs17.writeFileSync(path17.join(OUT, "tracked.json"), JSON.stringify(tracked));
       }
     } catch (e) {
       log("push skipped:", e.message);
@@ -11561,22 +12276,31 @@ async function main() {
   }
   const reportDay = Number(process.env.REPORT_WEEKDAY ?? 1);
   const [y, m, dd] = today.split("-").map(Number);
-  if (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() === reportDay && list(state, "orders").length) {
+  if (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() === reportDay && !again && list(state, "orders").length) {
     await notify(reportText(weeklyReport(state, book2, today), state, money, t));
   }
   const next = await coming;
-  if (next) fs16.writeFileSync(path16.join(OUT, "upcoming.json"), JSON.stringify(next));
+  if (next) fs17.writeFileSync(path17.join(OUT, "upcoming.json"), JSON.stringify(next));
+  const where = await fairs;
+  if (where) fs17.writeFileSync(path17.join(OUT, "fairs.json"), JSON.stringify(where));
   if (tournaments) try {
     await saveMeta({ ...tournaments, games: [...catalogsByGame.keys()], out: OUT, before, today, log });
   } catch (e) {
     log("tournament decks skipped:", e.message);
   }
+  if (!config.offers || !ctToken) {
+    tracked.full = today;
+    fs17.writeFileSync(path17.join(OUT, "tracked.json"), JSON.stringify(tracked));
+  }
   if (config.offers && ctToken) {
     let res = { slabs: [], cards: [], sets: {} };
     const left = 12.5 - (Date.now() - BEGAN) / 6e4, minutes = Math.min(config.offers.minutes || 6, left);
     try {
+      if (again) throw new Error("already read today");
       if (left < 0.5) throw new Error("no time left tonight");
       res = await saveOffers({ ...config.offers, minutes, token: ctToken, baseUrl: ctBase, games: Object.keys(games), out: OUT, today, log });
+      tracked.full = today;
+      fs17.writeFileSync(path17.join(OUT, "tracked.json"), JSON.stringify(tracked));
     } catch (e) {
       log("offers skipped:", e.message);
     }
@@ -11607,7 +12331,7 @@ async function main() {
       const cond = saveConditions({ res, before, out: OUT, today, log });
       if (cond) {
         tracked.cond = cond;
-        fs16.writeFileSync(path16.join(OUT, "tracked.json"), JSON.stringify(tracked));
+        fs17.writeFileSync(path17.join(OUT, "tracked.json"), JSON.stringify(tracked));
       }
     } catch (e) {
       log("conditions skipped:", e.message);
@@ -11623,6 +12347,11 @@ async function main() {
       log("graded list skipped:", e.message);
     }
   }
+  if (grading) try {
+    saveGraders(await grading, { out: OUT, games: Object.keys(games), log });
+  } catch (e) {
+    log("grading companies skipped:", e.message);
+  }
   if (config.catalog !== false) try {
     carryOver({ out: OUT, raw: before.raw, games: Object.keys(games).filter((g) => games[g]), offers: !!(config.offers && ctToken), log });
   } catch (e) {
@@ -11633,7 +12362,7 @@ async function main() {
     if (failed.length === Object.keys(games).length) process.exitCode = 1;
   }
 }
-if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs16.realpathSync(process.argv[1])}`).href)) {
+if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs17.realpathSync(process.argv[1])}`).href)) {
   main().catch((e) => {
     console.error(e);
     process.exit(1);
