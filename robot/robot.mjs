@@ -1,7 +1,7 @@
 // sleeved price robot
 // robot/update.src.mjs
-import fs14 from "node:fs";
-import path14 from "node:path";
+import fs16 from "node:fs";
+import path16 from "node:path";
 
 // src/core/model.js
 var GAME_ORDER = ["riftbound", "onepiece", "dragonball", "lorcana", "pokemon", "cyberpunk", "magic", "yugioh", "other"];
@@ -543,8 +543,8 @@ var JP_GAMES = ["onepiece", "dragonball"];
 function cheapestIsJapanese(entry, foil, game) {
   const jp = askIn(entry, "JP", foil), en = askIn(entry, "EN", foil);
   if (!JP_GAMES.includes(game) || !jp || !en || !(jp[0] > 0) || !(en[0] > 0)) return 0;
-  const same2 = jp[0] <= en[0];
-  return game === "onepiece" ? same2 ? 2 : jp[0] <= en[0] * 1.3 ? 1 : 0 : same2 ? 1 : 0;
+  const same3 = jp[0] <= en[0];
+  return game === "onepiece" ? same3 ? 2 : jp[0] <= en[0] * 1.3 ? 1 : 0 : same3 ? 1 : 0;
 }
 
 // src/core/money.js
@@ -3433,36 +3433,18 @@ var IT = {
   "Black": "Nero",
   "Red": "Rosso",
   "Green": "Verde",
-  "Every card and box you have, and what it is worth today": "Tutte le carte e i box che hai, e quanto valgono oggi",
   "Scan": "Scansiona",
-  "Point the camera at one card, a pile or a binder page and it finds them": "Inquadra una carta, un mazzetto o una pagina del raccoglitore e le trova da sola",
   "Wanted cards": "Carte cercate",
-  "Cards you look for: the app tells you when one costs what you want to pay": "Le carte che cerchi: l'app ti avvisa quando costano quanto vuoi spendere",
   "Sets and lists": "Set e liste",
-  "Complete a set and see what is missing, or group cards your own way": "Completa un set e vedi cosa manca, o raggruppa le carte come vuoi",
-  "What you bought, when it arrives and who shares it": "Cosa hai comprato, quando arriva e con chi lo dividi",
   "Opened boxes": "Box aperti",
-  "What came out of each box, and whether it was worth it": "Cosa \xE8 uscito da ogni box, e se ne \xE8 valsa la pena",
-  "Cards you sent to be graded: cost, date back, grade": "Le carte mandate a gradare: costo, data di ritorno, voto",
   "Your decks": "I tuoi mazzi",
-  "Build a deck: it checks the rules, says what is missing and how to make it better": "Crea un mazzo: controlla le regole, dice cosa manca e come migliorarlo",
   "Winning decks": "Mazzi vincenti",
   "Top decks": "Vincenti",
-  "The decks that win tournaments: results, matches, full lists, and how much of them you have": "I mazzi che vincono i tornei: risultati, partite, liste complete e quanto ne hai gi\xE0",
   "Search cards and prices": "Cerca carte e prezzi",
   "Search": "Cerca",
-  "Any card, box or set, also ones you do not have: price, versions, graded copies": "Qualsiasi carta, box o set, anche se non ce l'hai: prezzo, versioni, copie gradate",
   "Releases": "Uscite",
-  "What comes out next, for every game and language": "Cosa esce prossimamente, per ogni gioco e lingua",
-  "Is a card centered, is grading worth it, price per pack": "La carta \xE8 centrata? Conviene gradarla? Prezzo a bustina",
-  "What you spent, sold and traded, month by month": "Cosa hai speso, venduto e scambiato, mese per mese",
-  "Who owes whom, and everything bought, sold and traded": "Chi deve soldi a chi, e tutto ci\xF2 che \xE8 stato comprato, venduto e scambiato",
   "Calendar and notes": "Calendario e note",
-  "Deliveries, events, days that matter and notes": "Consegne, eventi, date importanti e note",
-  "They see and change the same collection on their phone": "Vede e modifica la stessa collezione dal suo telefono",
   "Bring cards from another app": "Porta le carte da un'altra app",
-  "Paste a list or open the file another app saved": "Incolla una lista o apri il file salvato da un'altra app",
-  "Language, people, sharing, history and undo, backup": "Lingua, persone, condivisione, cronologia e annulla, backup",
   "Your cards": "Le tue carte",
   "Play": "Gioca",
   "Look up": "Cerca e scopri",
@@ -3480,8 +3462,6 @@ var IT = {
   "A bit of everything": "Un po' di tutto",
   "On": "Attive",
   "Off": "Spente",
-  "Try it": "Provalo",
-  "All the app can do. Choose what you want at hand; the rest is always here.": "Tutto quello che l'app sa fare. Scegli cosa avere a portata di mano: il resto \xE8 sempre qui.",
   "Set up for: {name}": "Impostata per: {name}",
   "Collector and player": "Collezionista e giocatore",
   "Choose what you want at hand": "Scegli cosa avere a portata di mano",
@@ -3541,7 +3521,6 @@ var IT = {
   "These decks have no official name: they are called after the cards that set them apart.": "Questi mazzi non hanno un nome ufficiale: si chiamano come le carte che li distinguono.",
   "Results from": "Risultati di",
   "Tournaments": "Tornei",
-  "The latest tournaments: who won, and the whole decks of the best places": "Gli ultimi tornei: chi ha vinto e i mazzi interi dei primi classificati",
   "best place: {n}": "miglior posto: {n}",
   "Who wins comes from the tournaments on Melee and the finals on Magic Online.": "Le vittorie vengono dai tornei su Melee e dalle finali di Magic Online.",
   "Riot publishes the best list of each legend and how often each was played, not the matches.": "Riot pubblica la lista migliore di ogni leggenda e quanto \xE8 stata giocata, non le partite.",
@@ -3634,7 +3613,96 @@ var IT = {
   "Added {n} \xD7 {card}": "Aggiunte {n} \xD7 {card}",
   "Took out {n} \xD7 {card}": "Tolte {n} \xD7 {card}",
   "Saved, without {n} cards that are too new for the list.": "Salvato, senza {n} carte troppo nuove per l'elenco.",
-  "Saved. Change it as you like.": "Salvato. Modificalo come vuoi."
+  "Saved. Change it as you like.": "Salvato. Modificalo come vuoi.",
+  "the same day": "lo stesso giorno",
+  "{n} working day": "{n} giorno lavorativo",
+  "{n} working days": "{n} giorni lavorativi",
+  "about a week": "circa una settimana",
+  "about {n} weeks": "circa {n} settimane",
+  "{a} to {b} weeks": "da {a} a {b} settimane",
+  "from {n} cards": "da {n} carte",
+  "cards up to {amt}": "carte fino a {amt}",
+  "members only": "solo per iscritti",
+  "often closed": "spesso chiuso",
+  "A card": "A carta",
+  "Sending them back costs extra. It does not say how much before you order.": "La rispedizione si paga a parte. Prima dell'ordine non dice quanto.",
+  "Sending {n} back costs {amt} in all.": "La rispedizione di {n} costa {amt} in tutto.",
+  "Sending them back is free for this many cards.": "Per questo numero di carte la rispedizione \xE8 gratuita.",
+  "What is good": "Pro",
+  "What is less good": "Contro",
+  "How long": "Quanto ci mette",
+  "Rules": "Regole",
+  "A {co} 10 is asked for {pct}% of what a PSA 10 of the same card is. Measured on {n} cards on sale at CardTrader.": "Un 10 di {co} \xE8 in vendita al {pct}% di quanto si chiede per un PSA 10 della stessa carta. Misurato su {n} carte in vendita su CardTrader.",
+  "Its price list": "Il suo listino",
+  "Note a card you send": "Segna una carta che spedisci",
+  "Prices as listed by shops that send cards there: its own site could not be read.": "Prezzi dai listini di negozi che le spediscono carte: il suo sito non si \xE8 potuto leggere.",
+  "Outside the EU: customs and tax come on top": "Fuori dall'UE: si aggiungono dogana e tasse",
+  "+ {amt} back": "+ {amt} ritorno",
+  "Grading companies": "Aziende di gradazione",
+  "You send": "Spedisci",
+  "up to {amt}": "fino a {amt}",
+  "Each one is worth": "Ognuna vale",
+  "Cheapest": "Pi\xF9 economica",
+  "Quickest": "Pi\xF9 veloce",
+  "Easiest to sell": "Pi\xF9 facile da vendere",
+  "By how many graded cards of each are on sale at CardTrader, a European market. Price of a card and time at the level that fits.": "In base a quante carte gradate di ognuna sono in vendita su CardTrader, un mercato europeo. Prezzo a carta e tempo del livello adatto.",
+  "Its quickest level that does not cost more than double. Price of a card, without what you pay to send them.": "Il suo livello pi\xF9 veloce che non costa pi\xF9 del doppio. Prezzo a carta, senza quello che paghi per spedirle.",
+  "Its cheapest level for these cards. Price of a card, without what you pay to send them.": "Il suo livello pi\xF9 economico per queste carte. Prezzo a carta, senza quello che paghi per spedirle.",
+  "Before you send a card": "Prima di spedire una carta",
+  "Looked up on {date}. Prices and times change a few times a year: check the company's own list before you send.": "Controllato il {date}. Prezzi e tempi cambiano qualche volta all'anno: guarda il listino dell'azienda prima di spedire.",
+  "Which company?": "Quale azienda?",
+  "Costs, times and rules of {n} grading companies": "Costi, tempi e regole di {n} aziende di gradazione",
+  "Graders": "Aziende",
+  "Upcoming tournaments": "Prossimi tornei",
+  "Upcoming": "In arrivo",
+  "Tournament results": "Risultati dei tornei",
+  "Results": "Risultati",
+  "Regional": "Regionale",
+  "International": "Internazionale",
+  "Special event": "Evento speciale",
+  "Qualifier": "Qualificazione",
+  "Finals": "Finali",
+  "Convention": "Fiera",
+  "on now": "in corso",
+  "Place not known yet": "Luogo non ancora noto",
+  "With: {list}": "Con: {list}",
+  "Getting the tournaments\u2026": "Carico i tornei\u2026",
+  "Everywhere": "Ovunque",
+  "In Europe": "In Europa",
+  "Nothing announced here right now.": "Al momento qui non c'\xE8 niente di annunciato.",
+  "Show the one elsewhere": "Mostra quello altrove",
+  "Show all {n}, everywhere": "Mostrali tutti e {n}, ovunque",
+  "The big tournaments the publishers and Limitless announce, checked every night. Tournaments in shops are not here: ask your shop or look in the app of the game.": "I grandi tornei annunciati dagli editori e da Limitless, controllati ogni notte. I tornei nei negozi non ci sono: chiedi al tuo negozio o guarda nell'app del gioco.",
+  "{games}: written down by hand on {date}, because their sites do not want to be read by programs. New dates come with app updates.": "{games}: scritti a mano il {date}, perch\xE9 i loro siti non vogliono essere letti dai programmi. Le nuove date arrivano con gli aggiornamenti dell'app.",
+  "Cyberpunk does not publish its dates in a way the app can read. Always check the organiser's page before you book.": "Cyberpunk non pubblica le date in un modo che l'app possa leggere. Controlla sempre la pagina dell'organizzatore prima di prenotare.",
+  "The big ones, near you and everywhere": "I grandi tornei, vicino a te e ovunque",
+  "Not chosen": "Non scelto",
+  "Tracking and note (optional)": "Tracciamento e nota (facoltativo)",
+  "All you have and what it is worth": "Tutto quello che hai e quanto vale",
+  "The camera finds cards, piles and binder pages": "La fotocamera riconosce carte, pile e pagine",
+  "Hear when a card costs what you want to pay": "Ti avvisa quando una carta costa quanto vuoi",
+  "Complete a set, or group cards your way": "Completa un set o raggruppa a modo tuo",
+  "What is on its way and who shares it": "Cosa sta arrivando e con chi lo dividi",
+  "What came out and if it was worth it": "Cosa \xE8 uscito e se ne valeva la pena",
+  "Cards sent off: cost, day back, grade": "Carte spedite: costo, ritorno, voto",
+  "PSA, CGC and ten others: cost, time, rules": "PSA, CGC e altre dieci: costi, tempi, regole",
+  "Build one, check the rules, see what is missing": "Creane uno, controlla le regole, vedi cosa manca",
+  "What wins, in full, and how much of it you have": "Cosa vince, liste complete e quanto ne hai gi\xE0",
+  "The next big ones near you": "I prossimi grandi, vicino a te",
+  "Who won, and with which deck": "Chi ha vinto e con quale mazzo",
+  "Any card, box or set, also ones you do not own": "Ogni carta, box o set, anche se non li hai",
+  "What comes out next, in every language": "Cosa esce prossimamente, in ogni lingua",
+  "Centering, is grading worth it, price per pack": "Centratura, conviene gradare, prezzo a bustina",
+  "Spent, sold and traded, month by month": "Speso, venduto e scambiato, mese per mese",
+  "Who owes whom, and all bought and sold": "Chi deve a chi, e tutti gli acquisti e vendite",
+  "Deliveries, events and notes": "Consegne, eventi e note",
+  "They see and change the same collection": "Vede e cambia la stessa collezione",
+  "Paste a list or open a file": "Incolla una lista o apri un file",
+  "Language, people, sharing, undo, backup": "Lingua, persone, condivisione, annulla, backup",
+  "All the app can do. Everything you need at hand can go on Home and in the bar.": "Tutto quello che l'app sa fare. Quello che usi di pi\xF9 pu\xF2 stare in Home e nella barra.",
+  "More in your collection": "Altro nella collezione",
+  "Each gets its own tab as soon as there is something in it.": "Ognuna ha la sua scheda appena c'\xE8 qualcosa dentro.",
+  "Order by": "Ordina per"
 };
 
 // src/core/match.js
@@ -3863,7 +3931,8 @@ var COMPANIES = [
   ["UCG", /\bucg\b/i],
   ["CGS", /\bcgs\b/i],
   ["ARS", /\bars\b(?=\s*\d)/i],
-  ["AP Grading", /\bap grading/i]
+  ["AP Grading", /\bap grading/i],
+  ["Vertex", /\bvertex(?=\s*(?:grading|v?\s*10|[1-9]\b))/i]
 ];
 var GRADERS = COMPANIES.map((x) => x[0]);
 var GRADE = /(?<![\d#€$.,/])(10|[1-9](?:[.,]5)?)(?:[.,]0)?(?![\d]|[.,]\d|\s*[€$%]|st\b|nd\b|rd\b|th\b|\s*x\b)/i;
@@ -3919,8 +3988,8 @@ function contentsOf(row, cat) {
   const sets = allSets(cat), own = sets.get(String(row[2]));
   if (hasCards(own)) return own;
   if (!own || !row[3]) return null;
-  const page = detectRowLang(row, own.name, own.lang), same2 = [...sets.values()].filter((s) => hasCards(s) && s.name === own.name);
-  return same2.find((s) => s.lang === page) || same2.find((s) => s.lang === "ALL") || null;
+  const page = detectRowLang(row, own.name, own.lang), same3 = [...sets.values()].filter((s) => hasCards(s) && s.name === own.name);
+  return same3.find((s) => s.lang === page) || same3.find((s) => s.lang === "ALL") || null;
 }
 function sortCards(rows2, how = "value") {
   const name = (a, b) => String(a[1]).localeCompare(String(b[1]));
@@ -3980,8 +4049,8 @@ function standIn(row, cat) {
     return !a || d < a.d ? { r, d } : a;
   }, null);
   if (!row[3]) return (best(by.get(cardKey(row))) || best(by.get(nameKey(row))) || {}).r || null;
-  const same2 = best(by.get(boxKey(row)));
-  if (same2) return same2.r;
+  const same3 = best(by.get(boxKey(row)));
+  if (same3) return same3.r;
   if (!set2) return null;
   const sets = allSets(cat), own = sets.get(String(row[2])), near2 = [own, ...[...sets.values()].filter((s) => s !== own && s.name === set2)].filter(Boolean);
   const boxes = near2.flatMap((s) => [s.box, ...s.sealed]).filter((r) => r && r[7]);
@@ -4260,9 +4329,9 @@ function numberSingles(rows2, match, { coded = false, pair = true, skip = () => 
       for (const r of group) {
         if (r[7]) continue;
         const code = codeOf2(r[1]);
-        const same2 = cands.filter((c) => codeOf2(c.num) === code && c.pid);
-        if (code && same2.length === 1 && group.filter((x) => codeOf2(x[1]) === code).length === 1) {
-          r[7] = `3:${same2[0].pid}`;
+        const same3 = cands.filter((c) => codeOf2(c.num) === code && c.pid);
+        if (code && same3.length === 1 && group.filter((x) => codeOf2(x[1]) === code).length === 1) {
+          r[7] = `3:${same3[0].pid}`;
           done.pictures++;
         }
       }
@@ -4509,8 +4578,8 @@ function likeBoxes(cat, weak = {}) {
       const e = String(r[2]), home = twins.has(e) ? e : (cat.exp && cat.exp[e] && named.get(`${cat.exp[e]}|${ASIA.has(langOf(r))}`) || [])[0];
       const mine = ASIA.has(langOf(r)), types = INSTEAD[typeOf(r)];
       const from = (set2, type) => {
-        const same2 = (bySet.get(set2) || []).filter((x) => x[7] && typeOf(x) === type);
-        return same2.find((x) => ASIA.has(langOf(x)) === mine) || same2[0];
+        const same3 = (bySet.get(set2) || []).filter((x) => x[7] && typeOf(x) === type);
+        return same3.find((x) => ASIA.has(langOf(x)) === mine) || same3[0];
       };
       for (const set2 of setOf(r, cat) ? /* @__PURE__ */ new Set([e, home]) : []) for (const type of types) hit = hit || set2 && from(set2, type);
       for (const type of types) for (const s of home && twins.get(home) || []) hit = hit || from(s.e, type);
@@ -5246,15 +5315,16 @@ async function saveFacts(facts, { rows: rows2, tcgcsvBase, getJson: getJson2, be
     if (by && game === "onepiece") signOnePiece(facts, by, rows2, { expCode });
     if (by && game === "pokemon") signPokemon(facts, by, rows2, { expCode, expLang });
     if (by && game === "riftbound") signRiftbound(facts, by, rows2, { expCode });
-    if (game === "riftbound") await riftbound(facts, rows2).catch(() => {
-    });
+    if (game === "riftbound") await riftbound(facts, rows2).catch((e) => log2(`riftbound: card facts from riftcodex skipped: ${e.message}`));
   } catch (e) {
     log2(`${game}: no artists tonight:`, e.message);
   }
   const save = (file2, made, n2) => {
     const was = before2(file2), old = was && (was.cards ? Object.keys(was.cards).length : (was.a || []).length);
     if (!n2 && !old) return;
-    fs3.writeFileSync(path3.join(out, file2), JSON.stringify(n2 >= (old || 0) * 0.8 ? made : was));
+    const fine = n2 >= (old || 0) * 0.8;
+    if (!fine) log2(`${game}: only ${n2} in ${file2} tonight, so the ${old} of ${was.updated} stay`);
+    fs3.writeFileSync(path3.join(out, file2), JSON.stringify(fine ? made : was));
   };
   const n = Object.keys(facts.cards).length, a = [...facts.artists].map(([name, ids]) => [name, [...ids].sort((x, y) => y - x)]).sort((x, y) => y[1].length - x[1].length);
   save(`facts-${game}.json`, { game, updated: today2, kinds: facts.kinds, cards: facts.cards, ...Object.keys(facts.alias).length ? { alias: facts.alias } : {} }, n);
@@ -5396,7 +5466,7 @@ async function usCards(game, { tcgcsvBase, getJson: getJson2 }) {
   return out;
 }
 async function boxLists(game, { tcgcsvBase, getJson: getJson2 }) {
-  const load3 = async (lang2) => {
+  const load4 = async (lang2) => {
     const groups = [], byGroup = /* @__PURE__ */ new Map();
     for (const [cat, l] of REF_CATS[game] || []) {
       if (l !== lang2) continue;
@@ -5406,7 +5476,7 @@ async function boxLists(game, { tcgcsvBase, getJson: getJson2 }) {
     }
     return groups.length ? usBoxes(groups, byGroup) : null;
   };
-  return { west: await load3("EU"), asia: await load3("JP") };
+  return { west: await load4("EU"), asia: await load4("JP") };
 }
 async function completeCatalog(game, rows2, exp, { tcgcsvBase, getJson: getJson2, log: log2, expLang, expCode, expTotal, expDate = {}, west: west2, last = true }) {
   try {
@@ -5547,7 +5617,8 @@ function buildImgCode({ isAsia, serieId, setId, localId, txt, datas, ptcgImg }) 
   }
   return code;
 }
-async function enrichPokemonCatalog(rows2, exp, { tcgcsvBase, getJson: getJson2, log: log2, expLang = null, expIt = null, expDate = null, west: west2 = null, facts = null }) {
+async function enrichPokemonCatalog(rows2, exp, { tcgcsvBase, getJson: getJson2, log: log2, trouble = () => {
+}, expLang = null, expIt = null, expDate = null, west: west2 = null, facts = null }) {
   cleanExpLabels(exp);
   for (const [k, v] of Object.entries(KNOWN_PKM_EXP)) if (!exp[k]) exp[k] = v;
   let singlesEnriched = 0;
@@ -5693,6 +5764,7 @@ async function enrichPokemonCatalog(rows2, exp, { tcgcsvBase, getJson: getJson2,
       }
     }
   } catch (e) {
+    trouble();
     log2("pokemon card enrichment skipped:", e.message);
   }
   let sealedMatched = 0;
@@ -6173,10 +6245,10 @@ async function checkPictures(catalogs, { hist, today: today2, log: log2, seconds
   }
   const turn = (days) => (id) => +id % days === day2 % days;
   const todo = [.../* @__PURE__ */ new Set([...[...box, ...Object.keys(missing)].filter(turn(BOX_DAYS)), ...[...card].filter(turn(CARD_DAYS))])].reverse();
-  const until = Date.now() + seconds * 1e3, found = [], all = todo.length;
+  const until2 = Date.now() + seconds * 1e3, found = [], all = todo.length;
   let back = 0, failed = 0;
   const work = async () => {
-    while (todo.length && Date.now() < until && failed < 60) {
+    while (todo.length && Date.now() < until2 && failed < 60) {
       const id = todo.pop();
       try {
         const r = await get3(at(id), { method: "HEAD", headers: HEADERS3, signal: AbortSignal.timeout(1e4) });
@@ -6498,7 +6570,7 @@ var SOURCES = {
 };
 async function otherRegions(game, { get: get3 = fetch, today: today2, log: log2 = () => {
 } }) {
-  const load3 = async (u) => {
+  const load4 = async (u) => {
     const r = await get3(u, { headers: HEADERS4, signal: AbortSignal.timeout(25e3) });
     if (!r.ok) throw new Error(`${r.status} for ${u}`);
     return r.text();
@@ -6506,7 +6578,7 @@ async function otherRegions(game, { get: get3 = fetch, today: today2, log: log2 
   const list2 = [], read = /* @__PURE__ */ new Set(), failed = /* @__PURE__ */ new Set();
   await Promise.all((SOURCES[game] || []).map(async ([langs, url, parse]) => {
     try {
-      const got = parse(await load3(url));
+      const got = parse(await load4(url));
       if (!got.length) throw new Error(`nothing readable at ${url}`);
       list2.push(...got.map((x) => ({ ...x, langs })));
       langs.forEach((l) => read.add(l));
@@ -6518,8 +6590,8 @@ async function otherRegions(game, { get: get3 = fetch, today: today2, log: log2 
   if (game === "yugioh") {
     const langs = ["EN", "IT", "DE", "FR", "ES"];
     try {
-      const slugs = [...new Set([...(await load3("https://www.yugioh-card.com/eu/products/")).matchAll(/\/eu\/product\/([a-z0-9-]+)\//g)].map((m) => m[1]))].slice(0, 12);
-      const pages2 = (await Promise.all(slugs.map((s) => load3(`https://www.yugioh-card.com/eu/product/${s}/`).then(konamiEurope).catch(() => null)))).filter((x) => x && x.d >= addDays(today2, -60));
+      const slugs = [...new Set([...(await load4("https://www.yugioh-card.com/eu/products/")).matchAll(/\/eu\/product\/([a-z0-9-]+)\//g)].map((m) => m[1]))].slice(0, 12);
+      const pages2 = (await Promise.all(slugs.map((s) => load4(`https://www.yugioh-card.com/eu/product/${s}/`).then(konamiEurope).catch(() => null)))).filter((x) => x && x.d >= addDays(today2, -60));
       if (!slugs.length) throw new Error("no products on the European page");
       list2.push(...pages2.map((x) => ({ ...x, langs, west: true })));
       langs.forEach((l) => read.add(l));
@@ -6581,16 +6653,16 @@ async function readPublisher(game, { hist, today: today2, log: log2 = () => {
   }
   const old = all[game];
   if (old && (Date.parse(today2) - Date.parse(old.d)) / 864e5 < DAYS2) return old.list;
-  const load3 = async (u) => {
+  const load4 = async (u) => {
     const r = await get3(u, { headers: HEADERS5, signal: AbortSignal.timeout(25e3) });
     if (!r.ok) throw new Error(`${r.status} for ${u}`);
     return r.text();
   };
   try {
     const list2 = (await Promise.all(src.urls.map(async (u) => {
-      if (!u.endsWith("page=")) return src.parse(await load3(u), u);
-      const first2 = await load3(`${u}1`), last = Math.min(8, Math.max(1, ...[...first2.matchAll(/[?&;]page=(\d+)/g)].map((m) => +m[1])));
-      const rest = await Promise.all(Array.from({ length: last - 1 }, (_, i) => load3(u + (i + 2))));
+      if (!u.endsWith("page=")) return src.parse(await load4(u), u);
+      const first2 = await load4(`${u}1`), last = Math.min(8, Math.max(1, ...[...first2.matchAll(/[?&;]page=(\d+)/g)].map((m) => +m[1])));
+      const rest = await Promise.all(Array.from({ length: last - 1 }, (_, i) => load4(u + (i + 2))));
       return [first2, ...rest].flatMap((h) => src.parse(h, u));
     }))).flat();
     if (!list2.length) throw new Error("nothing readable on its page");
@@ -6702,21 +6774,22 @@ function fillPictures(rows2, links, usList) {
   }
   return n;
 }
-async function scryfallLinks(usList, { get: get3 = fetch, facts = null } = {}) {
-  const load3 = async (url, ms) => {
+async function scryfallLinks(usList, { get: get3 = fetch, facts = null, names = null } = {}) {
+  const load4 = async (url, ms) => {
     const r = await get3(url, { headers: HEADERS6, signal: AbortSignal.timeout(ms) });
     if (!r.ok) throw new Error(`${r.status} for ${url}`);
     return r;
   };
-  const files = (await (await load3("https://api.scryfall.com/bulk-data", 2e4)).json()).data || [];
+  const files = (await (await load4("https://api.scryfall.com/bulk-data", 2e4)).json()).data || [];
   const file2 = files.find((f) => f.type === "default_cards");
   if (!file2 || !file2.jsonl_download_uri) throw new Error("Scryfall has no card list");
-  const res = await load3(file2.jsonl_download_uri, 12e4), links = {};
+  const res = await load4(file2.jsonl_download_uri, 12e4), links = {};
   for await (const line of readline.createInterface({ input: Readable.fromWeb(res.body).pipe(createGunzip()), crlfDelay: Infinity })) {
     if (line.length < 10) continue;
     const c = JSON.parse(line), us = c.tcgplayer_id && usList.get(+c.tcgplayer_id);
     if (facts) readMagic(facts, c);
     if (!c.cardmarket_id) continue;
+    if (names && c.set_name) names.set(+c.cardmarket_id, c.set_name);
     if (us && us.seen) links[c.cardmarket_id] = +c.tcgplayer_id;
     else if (/^(?:highres_scan|lowres)$/.test(c.image_status) && /^[0-9a-f-]{36}$/.test(c.id)) links[c.cardmarket_id] = `5:${c.id}`;
   }
@@ -7132,20 +7205,20 @@ var PLACES = {
   riftbound: { id: "RB", formats: null, least: 16, days: 60 },
   dragonball: { id: "FW", formats: null, least: 16, days: 60 }
 };
-function asker({ until, get: get3 = fetch }) {
+function asker({ until: until2, get: get3 = fetch }) {
   return async (p) => {
     for (let i = 0; i < 3; i++) {
       const r = await get3(API + p, { headers: HEADERS7, signal: AbortSignal.timeout(3e4) }), m = /r=(\d+); t=(\d+)/.exec(r.headers.get("ratelimit") || ""), wait = m ? (+m[2] + 1) * 1e3 : 6e4;
       if (r.ok) {
         const j = await r.json();
         if (m && +m[1] <= 2) {
-          if (Date.now() + wait > until) throw new Error("enough for tonight");
+          if (Date.now() + wait > until2) throw new Error("enough for tonight");
           await pause(wait);
         }
         return j;
       }
       if (r.status !== 429) throw new Error(`${r.status} for ${p}`);
-      if (Date.now() + wait > until) throw new Error("enough for tonight");
+      if (Date.now() + wait > until2) throw new Error("enough for tonight");
       await pause(wait);
     }
     throw new Error("too busy");
@@ -7294,14 +7367,14 @@ function groupLists(events, cat, facts) {
   }
   const rare = (k) => Math.log(1 + all.length / (seen.get(k) || 1));
   const like = (v, g) => {
-    let same2 = 0, sum = 0;
+    let same3 = 0, sum = 0;
     const keys = /* @__PURE__ */ new Set([...v.keys(), ...g.sum.keys()]);
     for (const k of keys) {
       const a = v.get(k) || 0, b = (g.sum.get(k) || 0) / g.n, r = rare(k);
-      same2 += Math.min(a, b) * r;
+      same3 += Math.min(a, b) * r;
       sum += Math.max(a, b) * r;
     }
-    return sum ? same2 / sum : 0;
+    return sum ? same3 / sum : 0;
   };
   const join = (g, x) => {
     g.n++;
@@ -7351,9 +7424,9 @@ function groupLists(events, cat, facts) {
   return groups.length;
 }
 function titles(decks) {
-  const same2 = /* @__PURE__ */ new Map();
-  for (const d of decks) if (d.name) same2.set(d.name, (same2.get(d.name) || 0) + 1);
-  return (d) => d && d.name ? /^[A-Z0-9]+-\d+$/.test(d.id) && same2.get(d.name) > 1 ? `${d.name} (${d.id})` : d.name : "";
+  const same3 = /* @__PURE__ */ new Map();
+  for (const d of decks) if (d.name) same3.set(d.name, (same3.get(d.name) || 0) + 1);
+  return (d) => d && d.name ? /^[A-Z0-9]+-\d+$/.test(d.id) && same3.get(d.name) > 1 ? `${d.name} (${d.id})` : d.name : "";
 }
 var LED = ["onepiece", "dragonball"];
 var leadOf = (id, cat) => LED.includes(cat.game) ? cat.rows.filter((r) => !r[3] && cardKey2(cat.game, r[1]) === id) : [];
@@ -7561,7 +7634,7 @@ var ENOUGH = { events: 3, players: 90 };
 var LIVE = "live";
 var LIVE_DAYS = { pokemon: 90, onepiece: 60, riftbound: 130, lorcana: 130 };
 async function saveMeta({ read, magic, majors, games, out, before: before2, today: today2, log: log2 = console.log }) {
-  const load3 = (f) => {
+  const load4 = (f) => {
     try {
       return JSON.parse(fs7.readFileSync(path7.join(out, f), "utf8"));
     } catch {
@@ -7572,7 +7645,7 @@ async function saveMeta({ read, magic, majors, games, out, before: before2, toda
     if (!PLACES[game] && game !== "magic") continue;
     try {
       const got = await (game === "magic" ? magic : read), raw2 = game === "magic" ? got : (got || {})[game], big = game === "magic" ? null : (await majors || {})[game];
-      const cat = prepareCatalog(load3(`catalog-${game}.json`)), facts = load3(`facts-${game}.json`);
+      const cat = prepareCatalog(load4(`catalog-${game}.json`)), facts = load4(`facts-${game}.json`);
       if (!cat || !raw2 && !big) continue;
       const find = finder(cat, facts), whole = [];
       let formats;
@@ -7617,7 +7690,7 @@ async function saveMeta({ read, magic, majors, games, out, before: before2, toda
   }
   const lead = {};
   for (const game of games) {
-    const m = load3(`meta-${game}.json`), f = m && m.formats[0];
+    const m = load4(`meta-${game}.json`), f = m && m.formats[0];
     if (f) lead[game] = { k: f.k, to: f.to, n: f.count, players: f.players, top: sortDecks(f).slice(0, 8).map(({ d, name, share }) => ({ id: d.id, name, face: d.face, ...d.img ? { img: d.img } : {}, share: Math.round(share * 1e3) / 1e3, r: d.r, top: d.top, ...d.best ? { best: d.best } : {} })) };
   }
   if (Object.keys(lead).length) fs7.writeFileSync(path7.join(out, "meta.json"), JSON.stringify({ updated: today2, games: lead }));
@@ -7926,7 +7999,7 @@ import { gunzipSync as gunzipSync3 } from "node:zlib";
 function lastPublished(root) {
   let ready = null;
   const git = (...a) => execFileSync("git", a, { cwd: root, maxBuffer: 1 << 28, timeout: 9e4, stdio: "pipe" });
-  return (file2) => {
+  const raw2 = (file2) => {
     if (ready === null) for (let i = 0; i < 3 && !ready; i++) {
       try {
         git("fetch", "-q", "--depth=1", "origin", "market");
@@ -7937,12 +8010,21 @@ function lastPublished(root) {
     }
     if (!ready) return null;
     try {
-      const b = git("show", `${ready}:${file2}`);
-      return JSON.parse((file2.endsWith(".gz") ? gunzipSync3(b) : b).toString());
+      return git("show", `${ready}:${file2}`);
     } catch {
       return null;
     }
   };
+  const read = (file2) => {
+    const b = raw2(file2);
+    try {
+      return b && JSON.parse((file2.endsWith(".gz") ? gunzipSync3(b) : b).toString());
+    } catch {
+      return null;
+    }
+  };
+  read.raw = raw2;
+  return read;
 }
 
 // robot/scan.js
@@ -7991,7 +8073,7 @@ var file = (name, takes, gives, locals, body) => new Uint8Array([
 var start = (bytes, m) => new WebAssembly.Instance(new WebAssembly.Module(bytes), { m: { m } }).exports;
 var pages = (bytes) => new WebAssembly.Memory({ initial: Math.ceil(bytes / 65536) });
 function measuring() {
-  const load3 = (at2) => simd(0, 0, at2), plus = simd(228), times = simd(230), sums = [5, 6, 7, 8];
+  const load4 = (at2) => simd(0, 0, at2), plus = simd(228), times = simd(230), sums = [5, 6, 7, 8];
   const body = [
     3,
     64,
@@ -8002,7 +8084,7 @@ function measuring() {
     3,
     64,
     // sixteen numbers at a time
-    ...sums.flatMap((k, i) => [...get2(k), ...get2(4), ...load3(i * 16), ...get2(3), ...load3(i * 16), ...times, ...plus, ...set(k)]),
+    ...sums.flatMap((k, i) => [...get2(k), ...get2(4), ...load4(i * 16), ...get2(3), ...load4(i * 16), ...times, ...plus, ...set(k)]),
     ...get2(3),
     ...SIXTYFOUR,
     ADD,
@@ -8143,11 +8225,11 @@ var Module = (() => {
     var ENVIRONMENT_IS_WORKER = typeof importScripts == "function";
     var ENVIRONMENT_IS_NODE = typeof process == "object" && typeof process.versions == "object" && typeof process.versions.node == "string";
     var scriptDirectory = "";
-    function locateFile(path15) {
+    function locateFile(path17) {
       if (Module2["locateFile"]) {
-        return Module2["locateFile"](path15, scriptDirectory);
+        return Module2["locateFile"](path17, scriptDirectory);
       }
-      return scriptDirectory + path15;
+      return scriptDirectory + path17;
     }
     var read_, readAsync, readBinary, setWindowTitle;
     if (ENVIRONMENT_IS_WEB || ENVIRONMENT_IS_WORKER) {
@@ -9929,13 +10011,13 @@ async function scanNight(catalogs, o, wait = 45e3) {
 }
 async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, before: before2 = () => null, limit = 12e3, seconds = 150, chunk = 4e3, get: get3 = fetch }) {
   const headers = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
-  const load3 = async (url, extra = {}) => {
+  const load4 = async (url, extra = {}) => {
     const r = await get3(url, { headers: { ...headers, ...extra }, signal: AbortSignal.timeout(2e4) });
     if (!r.ok) throw Object.assign(new Error(`${r.status} for ${url}`), { status: r.status });
     return { status: r.status, buf: Buffer.from(await r.arrayBuffer()) };
   };
-  const index = JSON.parse((await load3(`${app}/scan/index.json`)).buf.toString("utf8"));
-  const tb = (await load3(`${app}/scan/${index.table}`)).buf;
+  const index = JSON.parse((await load4(`${app}/scan/index.json`)).buf.toString("utf8"));
+  const tb = (await load4(`${app}/scan/${index.table}`)).buf;
   const raw2 = new Float32Array(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.length)), feats = CELLS_X * CELLS_Y * 3;
   const table = { dim: index.dim, mu: raw2.subarray(0, feats), v: raw2.subarray(feats) };
   if (raw2.length !== feats * (index.dim + 1)) throw new Error("the picture data does not fit this robot");
@@ -9946,13 +10028,13 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
   } catch {
   }
   mem ||= {};
-  const same2 = mem.table === index.table, miss = same2 ? mem.miss || {} : {}, missed = {};
-  const until = Date.now() + seconds * 1e3, old = addDays(today2, -RETRY_DAYS);
+  const same3 = mem.table === index.table, miss = same3 ? mem.miss || {} : {}, missed2 = {};
+  const until2 = Date.now() + seconds * 1e3, old = addDays(today2, -RETRY_DAYS);
   const games = [], todo = [];
   for (const [game, cat] of catalogs) {
     const base = /* @__PURE__ */ new Set();
     for (const p of index.games[game] || []) {
-      const { status, buf } = await load3(`${app}/scan/${p.f}`, { Range: `bytes=0-${p.c + 3}` });
+      const { status, buf } = await load4(`${app}/scan/${p.f}`, { Range: `bytes=0-${p.c + 3}` });
       const len = buf.readUInt32LE(0);
       if (status !== 206 && buf.length < len + 4) throw new Error(`short file ${p.f}`);
       for (const c of JSON.parse(buf.toString("utf8", 4, 4 + len))) base.add(c);
@@ -9985,23 +10067,23 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
     games.push(g);
     for (const [c, id] of want) {
       if (has.has(c)) continue;
-      if (miss[c] > old) missed[c] = miss[c];
+      if (miss[c] > old) missed2[c] = miss[c];
       else if (address(c)) todo.push({ c, id, g });
     }
   }
   todo.sort((a, b) => a.id - b.id);
   for (const x of todo.splice(0, Math.max(0, todo.length - limit))) x.g.left++;
   const work = async () => {
-    while (todo.length && Date.now() < until) {
+    while (todo.length && Date.now() < until2) {
       const { c, g } = todo.pop();
       try {
-        const p = await readPicture((await load3(address(c))).buf), shape = p.w / p.h, small = smaller(p);
+        const p = await readPicture((await load4(address(c))).buf), shape = p.w / p.h, small = smaller(p);
         if (shape < 0.64 || shape > 0.78 || placeholder(small)) throw new Error("not a picture of just a card");
         g.loose.set(c, Buffer.from(describe(cells(g.game === STAMPED ? unstamped(small) : small), table).buffer));
         g.added++;
       } catch (e) {
         if (/abort|timeout|fetch failed/i.test(`${e.name} ${e.message}`)) g.left++;
-        else missed[c] = today2;
+        else missed2[c] = today2;
       }
     }
   };
@@ -10018,7 +10100,7 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
     if (loose.size || whole.length) fs12.writeFileSync(path12.join(out, `scan-${game}.json`), JSON.stringify({ ...pack([...loose.keys()], loose, game), ...whole.length ? { more: whole.map((x) => x[0]) } : {} }));
     if (added || left) log2(`${game}: ${added} more cards can be scanned${left ? `, ${left} left for the next nights` : ""}`);
   }
-  fs12.writeFileSync(file2, JSON.stringify({ table: index.table, miss: missed }));
+  fs12.writeFileSync(file2, JSON.stringify({ table: index.table, miss: missed2 }));
 }
 
 // robot/finds.js
@@ -10129,6 +10211,7 @@ async function pushAll(phones, news, { keys, hist, today: today2, title = "Sleev
   }
   mem.said ||= {};
   mem.gone ||= {};
+  mem.maybe ||= {};
   const old = (d, n) => (Date.parse(today2) - Date.parse(d)) / 864e5 > n;
   let sent = 0;
   for (const ph of phones) {
@@ -10145,6 +10228,11 @@ async function pushAll(phones, news, { keys, hist, today: today2, title = "Sleev
         headers: { Authorization: signFor(ph.endpoint, keys), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "64800", Urgency: "normal" },
         body: seal(JSON.stringify({ title, body, go: mine.length === 1 ? mine[0].go || "" : "" }), ph)
       });
+      if (r.status === 404 && mem.maybe[ph.id] !== ph.endpoint) {
+        mem.maybe[ph.id] = ph.endpoint;
+        log2("push: one phone not found, asked again next time");
+        continue;
+      }
       if (r.status === 404 || r.status === 410) {
         mem.gone[ph.id] = ph.endpoint;
         log2("push: a phone no longer wants messages");
@@ -10152,6 +10240,7 @@ async function pushAll(phones, news, { keys, hist, today: today2, title = "Sleev
       }
       if (!r.ok) throw new Error(`${r.status} ${String(await r.text()).slice(0, 120)}`);
       for (const n of mine) said2[n.key] = today2;
+      delete mem.maybe[ph.id];
       sent++;
     } catch (e) {
       log2("push: one phone not reached:", e.message);
@@ -10165,7 +10254,7 @@ async function pushAll(phones, news, { keys, hist, today: today2, title = "Sleev
     }
     for (const [k, d] of Object.entries(mem.said[id])) if (old(d, 45) || /^(?:price|copy):/.test(k) && old(d, 7) && !news.some((n) => n.key === k)) delete mem.said[id][k];
   }
-  for (const id of Object.keys(mem.gone)) if (!here.has(id)) delete mem.gone[id];
+  for (const m of [mem.gone, mem.maybe]) for (const id of Object.keys(m)) if (!here.has(id)) delete m[id];
   if (phones.length || fs13.existsSync(file2)) fs13.writeFileSync(file2, JSON.stringify(mem));
   if (phones.length) log2(`push: ${news.length} things to say, ${sent} of ${phones.length} phones told`);
   return { sent, gone: Object.keys(mem.gone) };
@@ -10286,28 +10375,28 @@ function wizardsPage(html) {
   return out;
 }
 async function second(game, get3, names = []) {
-  const load3 = async (u) => {
+  const load4 = async (u) => {
     const r = await get3(u, { headers: HEADERS8, signal: AbortSignal.timeout(3e4) });
     if (!r.ok) throw new Error(`${r.status} for ${u}`);
     return r;
   };
   if (game === "magic") {
-    const list2 = (await (await load3("https://api.scryfall.com/sets")).json()).data.filter((x) => x.released_at).map((x) => ({ name: x.name, code: "", d: x.released_at }));
+    const list2 = (await (await load4("https://api.scryfall.com/sets")).json()).data.filter((x) => x.released_at).map((x) => ({ name: x.name, code: "", d: x.released_at }));
     try {
       const known = new Set(list2.map((x) => same(x.name)));
-      list2.push(...wizardsPage(await (await load3("https://magic.wizards.com/en/products")).text()).filter((x) => !known.has(same(x.name))));
+      list2.push(...wizardsPage(await (await load4("https://magic.wizards.com/en/products")).text()).filter((x) => !known.has(same(x.name))));
     } catch {
     }
     return list2;
   }
-  if (game === "yugioh") return (await (await load3("https://db.ygoprodeck.com/api/v7/cardsets.php")).json()).filter((x) => x.tcg_date).map((x) => ({ name: x.set_name, code: "", d: x.tcg_date }));
-  if (game === "onepiece") return bandaiPage(await (await load3("https://en.onepiece-cardgame.com/products/")).text()).map((x) => ({ ...x, own: true }));
-  if (game === "dragonball") return bandaiPage(await (await load3("https://www.dbs-cardgame.com/fw/en/products/")).text()).map((x) => ({ ...x, own: true }));
+  if (game === "yugioh") return (await (await load4("https://db.ygoprodeck.com/api/v7/cardsets.php")).json()).filter((x) => x.tcg_date).map((x) => ({ name: x.set_name, code: "", d: x.tcg_date }));
+  if (game === "onepiece") return bandaiPage(await (await load4("https://en.onepiece-cardgame.com/products/")).text()).map((x) => ({ ...x, own: true }));
+  if (game === "dragonball") return bandaiPage(await (await load4("https://www.dbs-cardgame.com/fw/en/products/")).text()).map((x) => ({ ...x, own: true }));
   if (game === "lorcana") {
     const out = [];
     for (const n of names) {
       try {
-        const l = linesOf2(await (await load3(`https://disneylorcana.com/en/product/${plain5(n).toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}/`)).text()).find((x) => /^everywhere:/i.test(x)), d = l && readDay(l);
+        const l = linesOf2(await (await load4(`https://disneylorcana.com/en/product/${plain5(n).toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}/`)).text()).find((x) => /^everywhere:/i.test(x)), d = l && readDay(l);
         if (d) out.push({ name: n, code: "", d, own: true });
       } catch {
       }
@@ -10484,11 +10573,389 @@ async function releasePictures(list2, { pubs = /* @__PURE__ */ new Map(), get: g
   return list2;
 }
 
+// robot/upcoming.js
+var UA3 = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)", Accept: "text/html" };
+var until = Infinity;
+var load3 = async (url, get3, wait = 3e3) => {
+  for (let n = 1; ; n++) {
+    const left = until - Date.now();
+    if (left < 1e3) throw new Error("no time left tonight");
+    try {
+      const r = await get3(url, { headers: UA3, signal: AbortSignal.timeout(Math.min(3e4, left)) });
+      if (!r.ok) throw Object.assign(new Error(`${r.status} for ${url}`), { no: r.status < 500 && r.status !== 429 });
+      return await r.text();
+    } catch (e) {
+      if (e.no || n > 2) throw e;
+      await pause(wait * n);
+    }
+  }
+};
+var MONTHS2 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+var iso = (y, m, d) => {
+  const x = new Date(Date.UTC(y, m, d));
+  return x.getUTCMonth() === m && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : "";
+};
+function readDays(text2) {
+  const s = plain4(text2).replace(/[‐-―−~]/g, "-").replace(/\u200b/g, "");
+  const m = /([a-z]{3,9})\.?\s*(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(20\d\d))?(?:\s*[-/]\s*(?:([a-z]{3,9})\.?\s*)?(\d{1,2})(?:st|nd|rd|th)?)?,?\s*(20\d\d)?/i.exec(s);
+  if (!m) return null;
+  const a = MONTHS2.indexOf(m[1].slice(0, 3).toLowerCase()), b = m[4] ? MONTHS2.indexOf(m[4].slice(0, 3).toLowerCase()) : a, y2 = +(m[6] || m[3] || 0);
+  if (a < 0 || b < 0 || !y2) return null;
+  const y1 = m[3] ? +m[3] : a > b ? y2 - 1 : y2, d = iso(y1, a, +m[2]), e = m[5] ? iso(y2, b, +m[5]) : "";
+  return d && (!e || e >= d) ? [d, e === d ? "" : e] : null;
+}
+var NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+var COUNTRY = /* @__PURE__ */ new Map();
+for (let i = 0; i < 676; i++) {
+  const c = String.fromCharCode(65 + Math.floor(i / 26), 65 + i % 26);
+  let n = c;
+  try {
+    n = NAMES.of(c);
+  } catch {
+  }
+  if (n !== c && !/unknown/i.test(n) && !["UK", "FX"].includes(c)) COUNTRY.set(n.toLowerCase(), c);
+}
+for (const [n, c] of Object.entries({ usa: "US", us: "US", "united states of america": "US", uk: "GB", england: "GB", scotland: "GB", wales: "GB", "czech republic": "CZ", "the netherlands": "NL", holland: "NL", deutschland: "DE", schweiz: "CH", "espa\xF1a": "ES", italia: "IT", korea: "KR", uae: "AE" })) COUNTRY.set(n, c);
+var STATE = /^(?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])$/;
+var PROVINCE = /^(?:ON|QC|BC|AB|MB|SK|NS|NB)$/;
+var OZ = /^(?:VIC|NSW|QLD|TAS|ACT)$/;
+function placeOf2(text2) {
+  const parts = plain4(text2).replace(/\u200b/g, "").split(",").map((x) => x.trim()).filter(Boolean);
+  let c = "";
+  const bare2 = (x) => x.replace(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b|\b[A-Z]\d[A-Z]\s*\d[A-Z]\d\b|\b\d{3,5}(?:[ -]\d{2,4})?(?:\s?[A-Z]{2}\b)?/g, " ").replace(/\s+/g, " ").trim();
+  while (parts.length) {
+    const x = bare2(parts.at(-1)), words = x.split(" "), tail = words.at(-1), land = COUNTRY.get(x.toLowerCase()), code = STATE.test(tail) ? "US" : PROVINCE.test(tail) ? "CA" : OZ.test(tail) ? "AU" : "";
+    if (!x) {
+      parts.pop();
+      continue;
+    }
+    if (land && (!c || land === c) && !(c && parts.length === 1)) {
+      c = land;
+      parts.pop();
+      continue;
+    }
+    if (code && (!c || c === code)) {
+      c = code;
+      parts.pop();
+      if (words.length > 1) return { p: words.slice(0, -1).join(" "), c };
+      continue;
+    }
+    return { p: /\d/.test(x) ? "" : x.replace(/\s*\(.*\)$/, ""), c };
+  }
+  return { p: "", c };
+}
+var slug2 = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+var attr2 = (tag, k) => plain4((new RegExp(`\\b${k}="([^"]*)"`).exec(tag) || [])[1]);
+function limitlessNext(html, base, g) {
+  return [...String(html).matchAll(/<tr data-date="[\s\S]*?<\/tr>/g)].map(([tr]) => {
+    const head = tr.slice(0, tr.indexOf(">")), n = attr2(head, "data-name"), m = /^(Regional|Special Event|Champions League|Treasure Cup|Championship Finals)\s+(.+)$/.exec(n), city = m ? m[2] : (/,\s*(.+)$/.exec(n) || [])[1] || "";
+    const own = [...tr.matchAll(/href="(https:\/\/[^"]+)"/g)].map((x) => x[1]).find((u) => !u.includes("limitlesstcg")), id = (/\/tournaments\/(\d+)/.exec(tr) || [])[1];
+    return { g, n, d: attr2(head, "data-date"), e: "", c: attr2(head, "data-country").slice(0, 2), p: city.replace(/,\s*[A-Z]{2}$/, ""), u: own || `${base}/tournaments/${id || "upcoming"}`, t: m ? m[1] : "International" };
+  }).filter((x) => x.n && /^\d{4}-\d\d-\d\d$/.test(x.d));
+}
+var BANDAI = { onepiece: "https://en.onepiece-cardgame.com/events/", dragonball: "https://www.dbs-cardgame.com/fw/en/events/" };
+var SHOPS = /store|release|pirates-party|malltour|shop|ultimate|limited-battle/i;
+var bandaiLinks = (html, base) => [...new Set([...String(html).matchAll(/href="([^"#]*\/events\/[^"#]+\.html)"/g)].map((m) => new URL(m[1], base).href))].filter((u) => !SHOPS.test(u.split("/").at(-1)) && u.startsWith(new URL(base).origin));
+var HALLS = [[/excel\b/i, "London", "GB"], [/orange county convention/i, "Orlando", "US"]];
+function bandaiEvents(html, u, g) {
+  const l = linesOf(html).map((x) => x.replace(/\u200b/g, "").trim()).filter(Boolean), out = [], title = plain4((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1]).split(/\s*[｜|]\s*/)[0].replace(/\u200b/g, "").trim();
+  if (!title || SHOPS.test(title) || /^events$/i.test(title)) return [];
+  const text2 = l.join("\n").replace(/(\S)(?=(?:Link|Registration|Venue|Dates?):)/g, "$1\n").replace(/\b(Dates?|Venue)\s*:?\s*\n\s*:?\s*/g, "$1: ");
+  for (const m of text2.matchAll(/\bDates?:\s*([^\n]+?)\s*(?:\n|(?=Venue:))\s*Venue:\s*((?:(?!\b(?:Link|Dates?|Registration)\b)[^\n]*\n?){1,2})/g)) {
+    const days = readDays(m[1]);
+    if (!days) continue;
+    const venue = m[2].replace(/\s*\b(?:Link|Registration|ADMISSION|Address)\b[\s\S]*$/i, "").replace(/\n/g, ", "), hall = HALLS.find(([re]) => re.test(venue)), at2 = hall ? { p: hall[1], c: hall[2] } : placeOf2(venue);
+    if (Date.parse(days[1] || days[0]) - Date.parse(days[0]) > 6 * 864e5) continue;
+    out.push({ g, n: title, d: days[0], e: days[1], ...at2, u, t: /fest/i.test(title) ? "Fest" : /treasure/i.test(title) ? "Treasure Cup" : /final/i.test(title) ? "Finals" : /regional/i.test(title) ? "Regional" : "Event" });
+  }
+  return out;
+}
+function bandaiPeriods(html, u, g) {
+  const l = linesOf(html).map((x) => x.replace(/\u200b/g, "").trim()).filter(Boolean), out = [];
+  l.forEach((x, i) => {
+    const m = /^(?:Event )?Period:?\s*(.+)$/i.exec(x), n = l[i + 1] || "", days = m && readDays(m[1].replace(/([a-z])(\d)/i, "$1 $2"));
+    if (days && /grand finals/i.test(n)) out.push({ g, n, d: days[0], e: days[1], c: "", p: "", u, t: "Finals" });
+  });
+  return out;
+}
+var RIOT2 = "https://playriftbound.com/en-us/news/organizedplay/";
+var riotNext = (html) => [...new Set([...String(html).matchAll(/\/en-us\/news\/organizedplay\/([a-z0-9-]*(?:premier-play|events|calendar|dates)[a-z0-9-]*)/g)].map((m) => m[1]))];
+function riotEvents(html, u) {
+  const l = linesOf(html), out = [];
+  l.forEach((x, i) => {
+    const days = x.length < 40 && readDays(x), n = l[i + 1] || "";
+    if (!days || !/^Riftbound (?:Regional|Continental|World)/i.test(n)) return;
+    const where = l.slice(i + 2, i + 5).find((y) => /,/.test(y)) || "";
+    out.push({ g: "riftbound", n, d: days[0], e: days[1], ...placeOf2(where), u, t: /continental|world/i.test(n) ? "International" : "Regional" });
+  });
+  return out;
+}
+var DISNEY2 = "https://disneylorcana.com/en/play/lorcana-challenge/";
+function lorcanaEvents(html, u = DISNEY2) {
+  const l = linesOf(html).map((x) => x.replace(/feburary/i, "February")), out = [], seen = /* @__PURE__ */ new Set(), add = (x) => {
+    const k = `${x.d}|${x.p}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(x);
+    }
+  };
+  l.forEach((x, i) => {
+    const q = /^([A-Z][a-z]+ \d[^:]*20\d\d):\s*(.+)$/.exec(x), days = readDays(q ? q[1] : x);
+    if (!days) return;
+    if (q) {
+      const at3 = placeOf2(q[2].split(/\s+[–-]\s+/)[0]);
+      add({ g: "lorcana", n: `Championship Qualifier ${at3.p}`.trim(), d: days[0], e: days[1], ...at3, u, t: "Qualifier" });
+      return;
+    }
+    const at2 = x.length < 40 && l[i - 1] && l[i - 1].length < 40 && /,/.test(l[i - 1]) ? placeOf2(l[i - 1].replace(/\bfl$/, "FL").replace(/ ON Canada$/, " ON, Canada")) : null;
+    if (at2 && at2.c) add({ g: "lorcana", n: `Disney Lorcana Challenge ${at2.p}`, d: days[0], e: days[1], ...at2, u, t: "Regional" });
+  });
+  return out;
+}
+var SPOT = "https://magic.gg/spotlight";
+var YCS = "https://www.yugioh-card.com/eu/events/";
+var NA = "https://www.yugioh-card.com/en/events/";
+var HAND = {
+  magic: ["2026-12-29", [
+    ["Magic Spotlight: Star Trek", "2027-01-09", "2027-01-10", "FR", "Lille", SPOT, "Limited"],
+    ["Magic Spotlight: Star Trek", "2027-01-09", "2027-01-10", "US", "Minneapolis", SPOT, "Limited"],
+    ["Pro Tour Nauctis", "2027-02-26", "2027-02-28", "US", "Detroit", "https://magic.gg/events", "International"],
+    ["Magic Spotlight: Nauctis", "2027-03-13", "2027-03-14", "HR", "Zagreb", SPOT, "Limited"],
+    ["Magic Spotlight: Nauctis", "2027-03-20", "2027-03-21", "CA", "Toronto", SPOT, "Limited"],
+    ["Magic Spotlight: Marvel Darkhold Destiny", "2027-04-24", "2027-04-25", "US", "Seattle", SPOT, "Modern"],
+    ["Magic Spotlight: Marvel Darkhold Destiny", "2027-05-22", "2027-05-23", "CN", "Beijing", SPOT, "Modern"],
+    ["Magic Spotlight: Kamigawa Titanbreach", "2027-06-12", "2027-06-13", "US", "Hartford", SPOT, "Limited"],
+    ["Magic Spotlight: Kamigawa Titanbreach", "2027-07-24", "2027-07-25", "JP", "Shizuoka", SPOT, "Limited"],
+    ["Magic Spotlight: Kamigawa Titanbreach", "2027-07-24", "2027-07-25", "CA", "Montreal", SPOT, "Limited"],
+    ["Magic Spotlight: Team Limited", "2027-08-14", "2027-08-15", "US", "Washington, DC", SPOT, "Limited"],
+    ["Magic Spotlight: Team Limited", "2027-09-04", "2027-09-05", "NL", "Utrecht", SPOT, "Limited"],
+    ["Magic Spotlight: Team Limited", "2027-09-04", "2027-09-05", "AU", "Sydney", SPOT, "Limited"],
+    ["Magic Spotlight: Zhalfir", "2027-10-16", "2027-10-17", "ES", "Valencia", SPOT, "Pioneer"],
+    ["Magic Spotlight: Zhalfir", "2027-10-23", "2027-10-24", "US", "Dallas-Fort Worth", SPOT, "Pioneer"]
+  ]],
+  yugioh: ["2026-12-29", [
+    ["Spain OPEN", "2027-01-16", "", "ES", "Bormujos (Sevilla)", YCS, "Event"],
+    ["Yu-Gi-Oh! Championship Series Utrecht", "2027-02-05", "2027-02-07", "NL", "Utrecht", YCS, "Regional"],
+    ["Yu-Gi-Oh! Championship Series Sydney", "2027-02-05", "", "AU", "Sydney", YCS, "Regional"],
+    ["Yu-Gi-Oh! Championship Series Lima", "2027-02-05", "2027-02-07", "PE", "Lima", NA, "Regional"],
+    ["Yu-Gi-Oh! Championship Series Santo Domingo", "2027-02-26", "2027-02-28", "DO", "Santo Domingo", NA, "Regional"],
+    ["Team Yu-Gi-Oh! Championship Series Veracruz", "2027-03-26", "2027-03-28", "MX", "Veracruz", NA, "Regional"],
+    ["European World Championship Qualifier", "2027-07-01", "", "", "", YCS, "International", 1]
+  ]]
+};
+var byHand = (g) => HAND[g][1].map(([n, d, e, c, p, u, t2, m]) => ({ g, n, d, e, c, p, u, t: t2, ...m ? { m } : {} }));
+var neat = (n, p) => n.replace(/^BANDAI CARD GAMES Fest.*$/i, "Bandai Card Games Fest").replace(/^CHAMPIONSHIP (\d\d-\d\d) (GRAND )?FINALS/, (x, y, g) => `Championship ${y} ${g ? "Grand " : ""}Finals`).replace(/^(Treasure Cup) .*$/, "$1").replace(new RegExp(`^(Regional|Special Event|Champions League) .*$`), (x, k) => p ? `${k} ${p}` : x);
+function folded(list2) {
+  const fests = list2.filter((x) => x.t === "Fest"), out = [];
+  for (const x of list2) {
+    const f = x.t !== "Fest" && x.p && fests.find((y) => y.g === x.g && y.p === x.p && x.d >= y.d && (x.e || x.d) <= (y.e || y.d));
+    if (f) {
+      if (!(f.w = f.w || []).includes(x.n)) f.w.push(x.n);
+    } else out.push(x);
+  }
+  return out;
+}
+function tidy(list2, today2) {
+  const seen = /* @__PURE__ */ new Set(), out = [];
+  for (const y of list2) {
+    const x = { ...y, n: neat(y.n, y.p) };
+    if ((x.e || (x.m ? `${x.d.slice(0, 7)}-31` : x.d)) < today2 || x.d > `${+today2.slice(0, 4) + 2}-01-01`) continue;
+    const k = `${x.g}-${slug2(x.n)}-${x.d}-${slug2(x.p)}`, near2 = `${x.g}|${x.d}|${slug2(x.p)}|${x.t}`;
+    if (seen.has(k) || x.p && seen.has(near2)) continue;
+    seen.add(k);
+    seen.add(near2);
+    out.push({ k, ...x });
+  }
+  return folded(out).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.n.localeCompare(b.n));
+}
+async function findUpcoming({ games, before: before2, today: today2, get: get3 = fetch, log: log2 = console.log, wait = 700, minutes = 5 }) {
+  until = Date.now() + minutes * 6e4;
+  const old = before2("upcoming.json") || { ev: [], read: {} }, read = { ...old.read || {} }, all = [], part = /* @__PURE__ */ new Set();
+  const jobs = {
+    pokemon: async () => limitlessNext(await load3("https://limitlesstcg.com/tournaments/upcoming", get3, wait * 4), "https://limitlesstcg.com", "pokemon"),
+    onepiece: async () => [...await bandai("onepiece"), ...limitlessNext(await load3("https://onepiece.limitlesstcg.com/tournaments/upcoming", get3, wait * 4).catch((e) => {
+      log2("onepiece: upcoming tournaments:", e.message);
+      return "";
+    }), "https://onepiece.limitlesstcg.com", "onepiece")],
+    dragonball: () => bandai("dragonball"),
+    riftbound: async () => {
+      const out = [];
+      for (const s of riotNext(await load3(RIOT2, get3, wait * 4)).slice(0, 6)) {
+        await pause(wait);
+        out.push(...riotEvents(await load3(RIOT2 + s, get3, wait * 4), RIOT2 + s));
+      }
+      return out;
+    },
+    lorcana: async () => lorcanaEvents(await load3(DISNEY2, get3, wait * 4))
+  };
+  async function bandai(g) {
+    const html = await load3(BANDAI[g], get3, wait * 4), out = bandaiPeriods(html, BANDAI[g], g);
+    for (const u of bandaiLinks(html, BANDAI[g]).slice(0, 16)) {
+      await pause(wait);
+      try {
+        out.push(...bandaiEvents(await load3(u, get3, wait * 4), u, g));
+      } catch (e) {
+        const kept = (old.ev || []).filter((x) => x.g === g && x.u === u).map(({ k, ...x }) => x);
+        out.push(...kept);
+        part.add(g);
+        log2(`${g}: upcoming tournaments: ${e.message}, ${kept.length} kept`);
+      }
+    }
+    return out;
+  }
+  await Promise.all(games.map(async (g) => {
+    if (HAND[g]) {
+      all.push(...byHand(g));
+      return;
+    }
+    if (!jobs[g]) return;
+    let found = [];
+    try {
+      found = await jobs[g]();
+    } catch (e) {
+      log2(`${g}: upcoming tournaments:`, e.message);
+    }
+    if (tidy(found, today2).length) {
+      if (!part.has(g) || !read[g]) read[g] = today2;
+      all.push(...found);
+    } else all.push(...(old.ev || []).filter((x) => x.g === g).map(({ k, ...x }) => x));
+  }));
+  const ev = tidy(all, today2), n = {};
+  for (const x of ev) n[x.g] = (n[x.g] || 0) + 1;
+  log2("upcoming tournaments:", Object.entries(n).map(([g, c]) => `${g} ${c}`).join(", ") || "none");
+  return { updated: today2, read, hand: Object.fromEntries(games.filter((g) => HAND[g]).map((g) => [g, HAND[g][0]])), ev };
+}
+
+// robot/keep.js
+import fs14 from "node:fs";
+import path14 from "node:path";
+var MAPS = ["exp", "expLang", "expCode", "expTotal", "expDate", "expIt"];
+function keepGame(game, before2, catalogs, log2) {
+  const old = before2(`catalog-${game}.json`);
+  if (!old || !Array.isArray(old.rows) || !old.rows.length) return null;
+  catalogs.set(game, { game, rows: old.rows, exp: old.exp || {}, expLang: old.expLang || {}, expIt: old.expIt || {}, cats: old.cats || {}, like: old.like || {} });
+  log2(`${game}: list of ${old.rows.length} products kept from ${old.updated}`);
+  return old;
+}
+function keepKind(kind, old, guide) {
+  return (old && old.rows || []).filter((r) => !!r[3] === !!kind).map((r) => {
+    const g = guide.get(r[0]), x = [...r];
+    if (g) {
+      x[4] = g.trend ?? g.avg7 ?? g.trendF ?? g.avg7F ?? null;
+      x[5] = g.low ?? g.lowF ?? null;
+      x[6] = g.trendF ?? null;
+    }
+    return x;
+  });
+}
+function keepDetails({ rows: rows2, maps }, old) {
+  const was = new Map((old && old.rows || []).map((r) => [r[0], r])), n = { pictures: 0, numbers: 0, sets: 0 };
+  for (const r of rows2) {
+    const o = was.get(r[0]);
+    if (!o) continue;
+    if (!r[7] && o[7]) {
+      r[7] = o[7];
+      n.pictures++;
+    }
+    if (o[1] !== r[1] && /\(#/.test(o[1]) && !/\(#/.test(r[1]) && o[1].replace(/\s*\(#[^)]*\)/, "") === r[1]) {
+      r[1] = o[1];
+      n.numbers++;
+    }
+  }
+  for (const k of MAPS) if (maps[k] && old && old[k]) {
+    for (const [id, v] of Object.entries(old[k])) if (maps[k][id] == null || maps[k][id] === "") {
+      maps[k][id] = v;
+      if (k === "exp") n.sets++;
+    }
+  }
+  return n;
+}
+var PER_GAME = ["catalog-?.json", "facts-?.json", "artists-?.json", "artists-log-?.json.gz", "meta-log-?.json.gz", "majors-log-?.json.gz"];
+var FOR_SALE = ["langs-?.json", "graded-?.json"];
+function carryOver({ out, raw: raw2, games, offers = false, log: log2 }) {
+  if (!raw2) return [];
+  const want = [...games.flatMap((g) => [...PER_GAME, ...offers ? FOR_SALE : []].map((f) => f.replace("?", g))), "releases.json", "upcoming.json", ...offers ? ["conditions.json", "offers.json.gz"] : []], kept = [];
+  for (const f of want) {
+    const to = path14.join(out, f);
+    if (fs14.existsSync(to)) continue;
+    const b = raw2(f);
+    if (b && b.length) {
+      fs14.writeFileSync(to, b);
+      kept.push(f);
+    }
+  }
+  if (kept.length) log2("kept from last night, as tonight brought nothing new:", kept.join(", "));
+  return kept;
+}
+
+// robot/setnames.js
+import fs15 from "node:fs";
+import path15 from "node:path";
+var same2 = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+function nameSets({ rows: rows2, exp }, of) {
+  const sets = /* @__PURE__ */ new Map(), of1 = /* @__PURE__ */ new Map(), taken = new Set(Object.values(exp).filter(Boolean).map(same2)), found = {};
+  for (const r of rows2) {
+    const called = of.get(+r[0]);
+    if (called) of1.set(called, (of1.get(called) || 0) + 1);
+    if (!r[2] || exp[r[2]]) continue;
+    const s = sets.get(r[2]) || { all: 0, hit: 0, by: /* @__PURE__ */ new Map() };
+    sets.set(r[2], s);
+    s.all++;
+    if (called) {
+      s.hit++;
+      s.by.set(called, (s.by.get(called) || 0) + 1);
+    }
+  }
+  for (const [id, s] of sets) {
+    const [name, n] = [...s.by].sort((a, b) => b[1] - a[1])[0] || [];
+    if (!name || s.hit < Math.min(3, s.all) || n < s.hit * 0.9) continue;
+    if (s.hit < s.all * 0.25 && (taken.has(same2(name)) || n < of1.get(name) * 0.8)) continue;
+    exp[id] = found[id] = String(name).trim().slice(0, 60);
+  }
+  return found;
+}
+var fileOf4 = (hist) => path15.join(hist, "setnames.json");
+function knownNames(hist) {
+  try {
+    return JSON.parse(fs15.readFileSync(fileOf4(hist), "utf8")) || {};
+  } catch {
+    return {};
+  }
+}
+function useNames(exp, rows2, known) {
+  let n = 0;
+  for (const id of new Set(rows2.map((r) => r[2]))) if (id && !exp[id] && known[id]) {
+    exp[id] = known[id];
+    n++;
+  }
+  return n;
+}
+function learnNames(hist, res, catalogs) {
+  const known = knownNames(hist), done = /* @__PURE__ */ new Map();
+  let n = 0;
+  for (const [game, cat] of catalogs) {
+    const of = /* @__PURE__ */ new Map();
+    for (const [, set2, ids] of res.cards || []) {
+      const s = (res.sets || {})[set2];
+      if (s && s[0] === game && s[1]) for (const id of ids || []) of.set(+id, s[1]);
+    }
+    if (!of.size) continue;
+    const found = nameSets(cat, of);
+    for (const [id, name] of Object.entries(found)) {
+      known[id] = name;
+      n++;
+    }
+    if (Object.keys(found).length) done.set(game, Object.keys(found).length);
+  }
+  if (n) fs15.writeFileSync(fileOf4(hist), JSON.stringify(known));
+  return done;
+}
+
 // robot/update.src.mjs
 var BEGAN = Date.now();
 var ROOT = process.env.DATA_DIR || ".";
-var OUT = path14.join(ROOT, "_market");
-var HIST = path14.join(ROOT, "history");
+var OUT = path16.join(ROOT, "_market");
+var HIST = path16.join(ROOT, "history");
 var BASE = process.env.CM_BASE || "https://downloads.s3.cardmarket.com/productCatalog";
 var TCGCSV = process.env.TCGCSV_BASE || "https://tcgcsv.com/tcgplayer";
 var APP = process.env.APP_BASE || "https://edus1898.github.io/sleeved";
@@ -10497,7 +10964,7 @@ var today = process.env.ROBOT_DATE || isoDate(/* @__PURE__ */ new Date());
 var before = lastPublished(ROOT);
 var readJson = (p, fallback) => {
   try {
-    return JSON.parse(fs14.readFileSync(p, "utf8"));
+    return JSON.parse(fs16.readFileSync(p, "utf8"));
   } catch {
     return fallback;
   }
@@ -10514,11 +10981,13 @@ function gamesFor(config) {
   }
   return out;
 }
+var missed = 0;
 async function getJson(url, optional = false) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const res = await fetch(url, { headers: { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" } });
+      const res = await fetch(url, { headers: { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" }, signal: AbortSignal.timeout(9e4) });
       if (res.status === 404 || res.status === 403) {
+        if (res.status === 403) missed++;
         if (optional) return null;
         throw new Error(`${res.status} for ${url}`);
       }
@@ -10526,6 +10995,7 @@ async function getJson(url, optional = false) {
       return await res.json();
     } catch (e) {
       if (attempt === 3) {
+        missed++;
         if (optional) {
           log("skipped", url, e.message);
           return null;
@@ -10598,9 +11068,9 @@ function expansionLabels(sealed) {
 }
 function loadHistory() {
   const all = {};
-  if (!fs14.existsSync(HIST)) return all;
-  for (const f of fs14.readdirSync(HIST).filter((x) => /^\d{4}-\d{2}\.json$/.test(x)).sort()) {
-    const j = readJson(path14.join(HIST, f), {});
+  if (!fs16.existsSync(HIST)) return all;
+  for (const f of fs16.readdirSync(HIST).filter((x) => /^\d{4}-\d{2}\.json$/.test(x)).sort()) {
+    const j = readJson(path16.join(HIST, f), {});
     for (const key of Object.keys(j)) Object.assign(all[key] ||= {}, j[key]);
   }
   return all;
@@ -10793,16 +11263,16 @@ function resolveOrderImages(state, catalogsByGame, checkDate = today) {
   return out;
 }
 async function main() {
-  const config = readJson(path14.join(ROOT, "robot", "config.json"), {});
+  const config = readJson(path16.join(ROOT, "robot", "config.json"), {});
   const games = gamesFor(config);
-  const state = normalize(readJson(path14.join(ROOT, "data.json"), {}));
+  const state = normalize(readJson(path16.join(ROOT, "data.json"), {}));
   const allProducts = list(state, "products");
   const products = allProducts.filter((p) => p.cm && p.cm.id && p.kind !== "graded");
   setLang(config.language === "it" ? "it" : "en", config.language === "it" ? IT : {});
-  fs14.mkdirSync(OUT, { recursive: true });
-  fs14.mkdirSync(HIST, { recursive: true });
+  fs16.mkdirSync(OUT, { recursive: true });
+  fs16.mkdirSync(HIST, { recursive: true });
   const month = today.slice(0, 7);
-  const shardPath = path14.join(HIST, `${month}.json`);
+  const shardPath = path16.join(HIST, `${month}.json`);
   const shard = readJson(shardPath, {});
   const quotes = {};
   let priced = 0;
@@ -10813,6 +11283,10 @@ async function main() {
   const shouldEnrich = !process.env.CM_BASE || process.env.CATALOG_ENRICH === "1";
   const chosen = Object.keys(games).filter((g) => games[g]);
   const tournaments = process.env.CM_BASE || config.tournaments === false || config.catalog === false ? null : { read: readTournaments({ games: chosen, before, hist: HIST, today, log }), magic: chosen.includes("magic") ? readMagicOnline({ today, log }) : null, majors: readMajors({ games: chosen, before, hist: HIST, today, log }) };
+  const coming = process.env.CM_BASE || config.tournaments === false || config.catalog === false ? null : findUpcoming({ games: chosen, before, today, log }).catch((e) => {
+    log("upcoming tournaments skipped:", e.message);
+    return before("upcoming.json");
+  });
   const drawn = process.env.CM_BASE || config.catalog === false ? {} : readArtists({ games: chosen, before, hist: HIST, out: OUT, today, log });
   for (const [game, id] of Object.entries(games)) {
     if (!id) continue;
@@ -10822,6 +11296,7 @@ async function main() {
     } catch (e) {
       failed.push(game);
       log(`price guide for ${game} failed: ${e.message}`);
+      if (config.catalog !== false) keepGame(game, before, catalogsByGame, log);
       continue;
     }
     log(`${game}: ${guide.size} prices`);
@@ -10841,6 +11316,14 @@ async function main() {
     if (config.catalog !== false) {
       const singles = rows(await getJson(`${BASE}/productList/products_singles_${id}.json`, true));
       const sealed = rows(await getJson(`${BASE}/productList/products_nonsingles_${id}.json`, true));
+      const had = missed;
+      let old;
+      const lastNight = () => old === void 0 ? old = before(`catalog-${game}.json`) : old;
+      if (!singles.length && !sealed.length) {
+        failed.push(game);
+        log(`${game}: no product list tonight`);
+        keepGame(game, before, catalogsByGame, log);
+      }
       if (singles.length || sealed.length) {
         const exp = expansionLabels(sealed);
         const cats = {};
@@ -10861,13 +11344,15 @@ async function main() {
         if (shouldEnrich) {
           const complete = (last) => completeCatalog(game, out, exp, { tcgcsvBase: TCGCSV, getJson, log, expLang, expCode, expTotal, expDate, west: west2, last });
           if (game !== "pokemon") await complete(false);
-          if (game === "pokemon") await enrichPokemonCatalog(out, exp, { tcgcsvBase: TCGCSV, getJson, log, expLang, expIt, expDate, west: west2, facts });
+          if (game === "pokemon") await enrichPokemonCatalog(out, exp, { tcgcsvBase: TCGCSV, getJson, log, trouble: () => {
+            missed++;
+          }, expLang, expIt, expDate, west: west2, facts });
           else if (game === "onepiece") await enrichOnePieceCatalog(out, exp, { tcgcsvBase: TCGCSV, getJson, log, expLang });
           else if (game === "riftbound") await enrichRiftboundCatalog(out, exp, { tcgcsvBase: TCGCSV, getJson, log });
           else if (game === "dragonball") await enrichDragonBallCatalog(out, exp, { tcgcsvBase: TCGCSV, getJson, log });
           await complete(true);
         }
-        const like = {};
+        const like = {}, names = /* @__PURE__ */ new Map();
         if (shouldEnrich) {
           try {
             const us = await usCards(game, { tcgcsvBase: TCGCSV, getJson });
@@ -10881,6 +11366,7 @@ async function main() {
               if (game === "magic") try {
                 known = await mtgjsonBoxes();
               } catch (e) {
+                missed++;
                 log("magic: MTGJSON did not answer:", e.message);
               }
               const b = findBoxes({ rows: out, exp, expLang, like }, { ...lists, known });
@@ -10890,8 +11376,9 @@ async function main() {
             }
             if (game === "magic") {
               try {
-                more += fillPictures(out, await scryfallLinks(us, { facts }), us);
+                more += fillPictures(out, await scryfallLinks(us, { facts, names }), us);
               } catch (e) {
+                missed++;
                 log("magic: Scryfall did not answer:", e.message);
               }
             }
@@ -10905,9 +11392,25 @@ async function main() {
             log(`${game}: ${similar} more boxes with a similar picture, ${cards} with a card instead`);
             log(`${game}: ${more} more pictures by number, ${gone} that do not exist left out, ${out.filter((r) => !r[7]).length} of ${out.length} still without`);
           } catch (e) {
+            missed++;
             log(`${game}: no more pictures tonight:`, e.message);
           }
         }
+        for (const [kind, got, what] of [[0, singles, "cards"], [1, sealed, "boxes"]]) if (!got.length && lastNight()) {
+          const kept = keepKind(kind, lastNight(), guide);
+          if (!kept.length) continue;
+          out.push(...kept);
+          missed++;
+          for (const r of kept) if (!r[7] && (old.like || {})[r[0]]) like[r[0]] = old.like[r[0]];
+          log(`${game}: no list of ${what} tonight, ${kept.length} kept from ${old.updated}`);
+        }
+        if (missed > had && lastNight()) {
+          const k = keepDetails({ rows: out, maps: { exp, expLang, expCode, expTotal, expDate, expIt } }, old);
+          dropMissing({ rows: out, like }, readMissing(HIST));
+          log(`${game}: ${missed - had} downloads failed, so ${k.pictures} pictures, ${k.numbers} numbers and ${k.sets} set names are last night's`);
+        }
+        const called = Object.keys(nameSets({ rows: out, exp }, names)).length + useNames(exp, out, knownNames(HIST)), nameless = new Set(out.filter((r) => r[2] && !exp[r[2]]).map((r) => r[2])).size;
+        if (called || nameless) log(`${game}: ${called} more sets with a name, ${nameless} still without`);
         if (shouldEnrich) try {
           await saveFacts(facts, { rows: out, tcgcsvBase: TCGCSV, getJson, before, out: OUT, today, expCode, expLang, drawn: drawn[game], log });
         } catch (e) {
@@ -10927,7 +11430,7 @@ async function main() {
         if (Object.keys(expTotal).length) catPayload.expTotal = expTotal;
         if (Object.keys(expDate).length) catPayload.expDate = expDate;
         if (Object.keys(like).length) catPayload.like = like;
-        saveCatalog.set(game, () => fs14.writeFileSync(path14.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload)));
+        saveCatalog.set(game, () => fs16.writeFileSync(path16.join(OUT, `catalog-${game}.json`), JSON.stringify(catPayload)));
         saveCatalog.get(game)();
         log(`${game}: catalog with ${out.length} products`);
       }
@@ -10937,7 +11440,7 @@ async function main() {
   const ctBase = process.env.CT_BASE || "https://api.cardtrader.com/api/v2";
   let asks = null, finds = {};
   if (ctToken) {
-    const bpPath = path14.join(HIST, "ct-blueprints.json");
+    const bpPath = path16.join(HIST, "ct-blueprints.json");
     const bpCache = readJson(bpPath, {});
     try {
       const entries = entriesByNumber(before("offers.json.gz"), catalogsByGame);
@@ -10947,13 +11450,13 @@ async function main() {
         quotes[k] = q;
         (shard[k] ||= {})[today] = [q.trend, q.low, null, null, null];
       }
-      fs14.writeFileSync(bpPath, JSON.stringify(bpCache));
+      fs16.writeFileSync(bpPath, JSON.stringify(bpCache));
       finds = await findCopies(state, { ask: ctClient({ token: ctToken, baseUrl: ctBase }), entries, bpCache, log });
     } catch (e) {
       log("cardtrader lookup failed:", e.message);
     }
   }
-  fs14.writeFileSync(shardPath, JSON.stringify(shard));
+  fs16.writeFileSync(shardPath, JSON.stringify(shard));
   const history = loadHistory();
   const updated = (/* @__PURE__ */ new Date()).toISOString();
   const tracked = buildTracked(history, quotes, updated);
@@ -10969,14 +11472,14 @@ async function main() {
     log("japanese prices skipped:", e.message);
   }
   if (config.pictures !== false) {
-    const imgPath = path14.join(HIST, "images.json");
+    const imgPath = path16.join(HIST, "images.json");
     const cache = readJson(imgPath, {});
     try {
       await findImages(allProducts, cache, catalogImgs, catalogsByGame);
     } catch (e) {
       log("picture lookup failed:", e.message);
     }
-    fs14.writeFileSync(imgPath, JSON.stringify(cache));
+    fs16.writeFileSync(imgPath, JSON.stringify(cache));
     tracked.img = {};
     for (const p of allProducts) {
       const c = cache[p.id];
@@ -11016,14 +11519,14 @@ async function main() {
     try {
       const list2 = await findReleases({ games: [...catalogsByGame.keys()], catalogs: catalogsByGame, before: before("releases.json"), today, tcgcsvBase: TCGCSV, getJson, log }), pubs = /* @__PURE__ */ new Map();
       for (const g of catalogsByGame.keys()) pubs.set(g, await readPublisher(g, { hist: HIST, today }));
-      fs14.writeFileSync(path14.join(OUT, "releases.json"), JSON.stringify(await releasePictures(list2, { pubs, log })));
+      fs16.writeFileSync(path16.join(OUT, "releases.json"), JSON.stringify(await releasePictures(list2, { pubs, log })));
     } catch (e) {
       log("releases skipped:", e.message);
     }
   }
   tracked.orderImg = resolveOrderImages(state, catalogsByGame, today);
   tracked.orderChecked = today;
-  fs14.writeFileSync(path14.join(OUT, "tracked.json"), JSON.stringify(tracked));
+  fs16.writeFileSync(path16.join(OUT, "tracked.json"), JSON.stringify(tracked));
   log(`${priced} of ${products.length} tracked products priced for ${today}`);
   const s = settings(state);
   const nf = new Intl.NumberFormat(config.language === "it" ? "it-IT" : "en-IE", { style: "currency", currency: s.currency || "EUR" });
@@ -11050,7 +11553,7 @@ async function main() {
       const { gone } = await pushAll(list(state, "phones"), news, { keys: pushKeys, hist: HIST, today, title: s.groupName || "Sleeved", log });
       if (gone.length) {
         tracked.push.gone = gone;
-        fs14.writeFileSync(path14.join(OUT, "tracked.json"), JSON.stringify(tracked));
+        fs16.writeFileSync(path16.join(OUT, "tracked.json"), JSON.stringify(tracked));
       }
     } catch (e) {
       log("push skipped:", e.message);
@@ -11061,7 +11564,13 @@ async function main() {
   if (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() === reportDay && list(state, "orders").length) {
     await notify(reportText(weeklyReport(state, book2, today), state, money, t));
   }
-  if (tournaments) await saveMeta({ ...tournaments, games: [...catalogsByGame.keys()], out: OUT, before, today, log });
+  const next = await coming;
+  if (next) fs16.writeFileSync(path16.join(OUT, "upcoming.json"), JSON.stringify(next));
+  if (tournaments) try {
+    await saveMeta({ ...tournaments, games: [...catalogsByGame.keys()], out: OUT, before, today, log });
+  } catch (e) {
+    log("tournament decks skipped:", e.message);
+  }
   if (config.offers && ctToken) {
     let res = { slabs: [], cards: [], sets: {} };
     const left = 12.5 - (Date.now() - BEGAN) / 6e4, minutes = Math.min(config.offers.minutes || 6, left);
@@ -11088,10 +11597,17 @@ async function main() {
       log("picture links skipped:", e.message);
     }
     try {
+      const named = learnNames(HIST, res, catalogsByGame);
+      for (const game of named.keys()) if (saveCatalog.has(game)) saveCatalog.get(game)();
+      if (named.size) log("set names from CardTrader:", [...named].map(([g, n]) => `${g} ${n}`).join(", "));
+    } catch (e) {
+      log("set names skipped:", e.message);
+    }
+    try {
       const cond = saveConditions({ res, before, out: OUT, today, log });
       if (cond) {
         tracked.cond = cond;
-        fs14.writeFileSync(path14.join(OUT, "tracked.json"), JSON.stringify(tracked));
+        fs16.writeFileSync(path16.join(OUT, "tracked.json"), JSON.stringify(tracked));
       }
     } catch (e) {
       log("conditions skipped:", e.message);
@@ -11107,12 +11623,17 @@ async function main() {
       log("graded list skipped:", e.message);
     }
   }
+  if (config.catalog !== false) try {
+    carryOver({ out: OUT, raw: before.raw, games: Object.keys(games).filter((g) => games[g]), offers: !!(config.offers && ctToken), log });
+  } catch (e) {
+    log("nothing kept from last night:", e.message);
+  }
   if (failed.length) {
     log("failed games:", failed.join(", "));
     if (failed.length === Object.keys(games).length) process.exitCode = 1;
   }
 }
-if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs14.realpathSync(process.argv[1])}`).href)) {
+if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs16.realpathSync(process.argv[1])}`).href)) {
   main().catch((e) => {
     console.error(e);
     process.exit(1);
