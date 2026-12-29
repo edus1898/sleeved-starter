@@ -1,6 +1,6 @@
-# Sleeved data
+# Bindered data
 
-Private data for the Sleeved app.
+Private data for the Bindered app.
 
 - `data.json` is written by the app: people, orders, payments, alerts.
 - `history/` is the price archive, appended to every night, plus `images.json`, the pictures the robot has found.

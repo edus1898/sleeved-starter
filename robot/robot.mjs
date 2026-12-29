@@ -3316,10 +3316,10 @@ var IT = {
   "From my collection": "Dalla mia collezione",
   "took {n} item out of {name}": "ha tolto {n} oggetto da {name}",
   "took {n} items out of {name}": "ha tolto {n} oggetti da {name}",
-  'On an iPhone this works once Sleeved is on the Home Screen: open it in Safari, tap Share, then "Add to Home Screen", and turn notifications on from there.': 'Su iPhone funziona quando Sleeved \xE8 nella schermata Home: aprilo in Safari, tocca Condividi, poi "Aggiungi alla schermata Home", e attiva le notifiche da l\xEC.',
+  'On an iPhone this works once Bindered is on the Home Screen: open it in Safari, tap Share, then "Add to Home Screen", and turn notifications on from there.': 'Su iPhone funziona quando Bindered \xE8 nella schermata Home: aprilo in Safari, tocca Condividi, poi "Aggiungi alla schermata Home", e attiva le notifiche da l\xEC.',
   "This browser cannot receive notifications.": "Questo browser non pu\xF2 ricevere notifiche.",
   "This group has no CardTrader key yet, and notifications need one. Whoever set up the group can add it, as the setup guide explains.": "Questo gruppo non ha ancora una chiave di CardTrader, e le notifiche ne hanno bisogno. Pu\xF2 aggiungerla chi ha creato il gruppo, come spiega la guida.",
-  "Notifications from Sleeved are blocked on this phone. Allow them in the settings of the phone or browser, then come back here.": "Le notifiche di Sleeved sono bloccate su questo telefono. Permettile nelle impostazioni del telefono o del browser, poi torna qui.",
+  "Notifications from Bindered are blocked on this phone. Allow them in the settings of the phone or browser, then come back here.": "Le notifiche di Bindered sono bloccate su questo telefono. Permettile nelle impostazioni del telefono o del browser, poi torna qui.",
   "Prices": "Prezzi",
   "A wanted card or a price alert reached its price": "Una carta cercata o un avviso ha raggiunto il suo prezzo",
   "Exact copies": "Copie precise",
@@ -3361,7 +3361,7 @@ var IT = {
   'On Cardmarket, make a wants list and paste it under "Add deck list". Then the Shopping Wizard finds the cheapest sellers.': 'Su Cardmarket crea una lista desideri ("Wants") e incollala dove si aggiunge la lista di un mazzo. Poi la ricerca automatica trova i venditori meno cari.',
   "With set and number, so nobody picks the wrong one.": "Con set e numero, cos\xEC nessuno sbaglia carta.",
   "{name}: what I am looking for": "{name}: cosa cerco",
-  "What is Sleeved?": "Cos'\xE8 Sleeved?",
+  "What is Bindered?": "Cos'\xE8 Bindered?",
   "Back to my collection": "Torna alla mia collezione",
   "This link is not complete": "Questo link non \xE8 completo",
   "Some chat apps cut long links. Ask for it again, for example over WhatsApp or e-mail.": "Alcune app di chat tagliano i link lunghi. Fattelo rimandare, per esempio con WhatsApp o e-mail.",
@@ -10282,7 +10282,7 @@ function seal(text2, { p256dh, auth }, { salt = crypto.randomBytes(16), mine = n
   head[4] = pub.length;
   return Buffer.concat([salt, head, pub, sealed]);
 }
-async function pushAll(phones, news, { keys, hist, today: today2, title = "Sleeved", log: log2 = console.log, send = fetch }) {
+async function pushAll(phones, news, { keys, hist, today: today2, title = "Bindered", log: log2 = console.log, send = fetch }) {
   const file2 = path13.join(hist, "push.json");
   let mem = {};
   try {
@@ -12265,7 +12265,7 @@ async function main() {
   if (fresh.length) await notify(fresh.join("\n"));
   if (pushKeys) {
     try {
-      const { gone } = await pushAll(list(state, "phones"), news, { keys: pushKeys, hist: HIST, today, title: s.groupName || "Sleeved", log });
+      const { gone } = await pushAll(list(state, "phones"), news, { keys: pushKeys, hist: HIST, today, title: s.groupName || "Bindered", log });
       if (gone.length) {
         tracked.push.gone = gone;
         fs17.writeFileSync(path17.join(OUT, "tracked.json"), JSON.stringify(tracked));
