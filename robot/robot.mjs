@@ -45,6 +45,7 @@ var DEFAULT_SETTINGS = {
   sellShip: 0,
   taxHint: true
 };
+var FINE = 5 * 6e4;
 function isoDate(d = /* @__PURE__ */ new Date()) {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -66,11 +67,56 @@ function emptyState() {
   for (const c of COLLS) s[c] = {};
   return s;
 }
+var SHAPES = {
+  products: { cm: "part", grade: "part", q: "part", img: "part", open: "part", trade: "part", centering: "part" },
+  orders: { lines: "rows!", split: "part", fromOrder: "part" },
+  sales: { shares: "map", converted: "part" },
+  gradings: { split: "part" },
+  trades: { gave: "rows!", got: "rows!", saleIds: "ids", orderIds: "ids", cashSplit: "part" },
+  lists: { cards: "map", side: "map", items: "map", slots: "ids" },
+  watch: { who: "ids", copy: "part" },
+  phones: { off: "ids" },
+  matchups: { out: "map", in: "map" },
+  versions: { cards: "map", side: "map" },
+  log: { changes: "rows" }
+};
+var TEXTS = ["name", "title", "text", "date", "endDate", "game", "kind", "lang", "shop", "location"];
+var LATEST = 864e13;
+var isMap = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+function asShould(r, id, shape) {
+  const fix = {};
+  if (r.id !== id) fix.id = id;
+  if (r.u !== void 0 && !(Number.isFinite(r.u) && r.u >= 0 && r.u < LATEST)) fix.u = 0;
+  for (const k of TEXTS) if (r[k] != null && typeof r[k] !== "string") fix[k] = typeof r[k] === "number" ? String(r[k]) : "";
+  for (const [k, how] of r.del ? [] : Object.entries(shape || {})) {
+    const x = r[k], rows2 = how.startsWith("rows");
+    if (x == null && !how.endsWith("!")) continue;
+    if (rows2 && Array.isArray(x)) {
+      const good = x.map((l) => isMap(l) && l.name != null && typeof l.name !== "string" ? { ...l, name: typeof l.name === "number" ? String(l.name) : "" } : l).filter(isMap);
+      if (good.length !== x.length || good.some((l, i) => l !== x[i])) fix[k] = good;
+    } else if (rows2 || how === "ids") {
+      if (!Array.isArray(x)) fix[k] = [];
+    } else if (!isMap(x)) fix[k] = how === "map" ? {} : null;
+  }
+  for (const k in fix) return { ...r, ...fix };
+  return r;
+}
+function whole(c, recs) {
+  let out = null;
+  for (const id of Object.keys(recs)) {
+    const r = recs[id], good = id === "__proto__" || !isMap(r) ? null : asShould(r, id, SHAPES[c]);
+    if (good && good === r) continue;
+    out ||= Object.fromEntries(Object.entries(recs).filter(([k]) => k !== "__proto__"));
+    if (good) out[id] = good;
+    else delete out[id];
+  }
+  return out || recs;
+}
 function normalize(s) {
   const out = emptyState();
   out.v = s && typeof s.v === "number" ? s.v : 1;
   if (s && typeof s === "object") {
-    for (const c of Object.keys(s)) if (s[c] && typeof s[c] === "object" && !Array.isArray(s[c])) out[c] = s[c];
+    for (const c of Object.keys(s)) if (c !== "__proto__" && isMap(s[c])) out[c] = COLLS.includes(c) ? whole(c, s[c]) : s[c];
   }
   return out;
 }
@@ -3333,7 +3379,22 @@ var IT = {
   "took {n} items out of {name}": "ha tolto {n} oggetti da {name}",
   'On an iPhone this works once Bindered is on the Home Screen: open it in Safari, tap Share, then "Add to Home Screen", and turn notifications on from there.': 'Su iPhone funziona quando Bindered \xE8 nella schermata Home: aprilo in Safari, tocca Condividi, poi "Aggiungi alla schermata Home", e attiva le notifiche da l\xEC.',
   "This browser cannot receive notifications.": "Questo browser non pu\xF2 ricevere notifiche.",
-  "This group has no CardTrader key yet, and notifications need one. Whoever set up the group can add it, as the setup guide explains.": "Questo gruppo non ha ancora una chiave di CardTrader, e le notifiche ne hanno bisogno. Pu\xF2 aggiungerla chi ha creato il gruppo, come spiega la guida.",
+  "This is not a picture.": "Questa non \xE8 un'immagine.",
+  "This picture is too large.": "Questa immagine \xE8 troppo grande.",
+  "This phone could not save the last change. Free some space on it, or save a backup in Settings.": "Questo telefono non \xE8 riuscito a salvare l'ultima modifica. Libera un po' di spazio, oppure salva una copia dalle Impostazioni.",
+  "Your collection does not open right now": "La tua collezione ora non si apre",
+  "It is saved on this phone, but the phone does not hand it over. Nothing was changed. Try again, or restart the phone.": "\xC8 salvata su questo telefono, ma il telefono non la rende disponibile. Non \xE8 cambiato nulla. Riprova, oppure riavvia il telefono.",
+  "Use the copy of the group": "Usa la copia del gruppo",
+  "Use the copy of the group?": "Usare la copia del gruppo?",
+  "What this phone had not sent yet would be missing.": "Mancherebbe ci\xF2 che questo telefono non aveva ancora inviato.",
+  "Use it": "Usala",
+  "Opening your collection\u2026": "Apro la tua collezione\u2026",
+  "The date or time of this phone is wrong. Set it to automatic, or the days in the app will be wrong too.": "La data o l'ora di questo telefono \xE8 sbagliata. Impostala su automatica, altrimenti saranno sbagliati anche i giorni nell'app.",
+  "New prices could not be loaded. These are from {date}.": "Non \xE8 stato possibile caricare i nuovi prezzi. Questi sono del {date}.",
+  "What went wrong lately on this phone": "Cosa non ha funzionato di recente su questo telefono",
+  "The last problems, newest first. They stay on this phone and are never sent. Copy them when you ask somebody for help.": "Gli ultimi problemi, dal pi\xF9 recente. Restano su questo telefono e non vengono mai inviati. Copiali quando chiedi aiuto a qualcuno.",
+  "Earlier versions and photos stay in the GitHub repository of the group.": "Le versioni precedenti e le foto restano nel repository GitHub del gruppo.",
+  "This group has no key for notifications yet. Whoever set up the group can add one, as the setup guide explains: the CardTrader key, or a key only for notifications.": "Questo gruppo non ha ancora una chiave per le notifiche. Pu\xF2 aggiungerla chi ha creato il gruppo, come spiega la guida: la chiave di CardTrader, oppure una solo per le notifiche.",
   "Notifications from Bindered are blocked on this phone. Allow them in the settings of the phone or browser, then come back here.": "Le notifiche di Bindered sono bloccate su questo telefono. Permettile nelle impostazioni del telefono o del browser, poi torna qui.",
   "Prices": "Prezzi",
   "A wanted card or a price alert reached its price": "Una carta cercata o un avviso ha raggiunto il suo prezzo",
@@ -6182,7 +6243,22 @@ var de_default = {
   "took {n} items out of {name}": "hat {n} Artikel aus {name} genommen",
   'On an iPhone this works once Bindered is on the Home Screen: open it in Safari, tap Share, then "Add to Home Screen", and turn notifications on from there.': "Auf dem iPhone geht das, sobald Bindered auf dem Home-Bildschirm liegt: \xD6ffne es in Safari, tippe auf Teilen, dann auf \u201EZum Home-Bildschirm\u201C, und schalte die Mitteilungen dort ein.",
   "This browser cannot receive notifications.": "Dieser Browser kann keine Mitteilungen empfangen.",
-  "This group has no CardTrader key yet, and notifications need one. Whoever set up the group can add it, as the setup guide explains.": "Diese Gruppe hat noch keinen CardTrader-Schl\xFCssel, und Mitteilungen brauchen einen. Wer die Gruppe eingerichtet hat, kann ihn hinzuf\xFCgen, wie die Anleitung erkl\xE4rt.",
+  "This is not a picture.": "Das ist kein Bild.",
+  "This picture is too large.": "Dieses Bild ist zu gro\xDF.",
+  "This phone could not save the last change. Free some space on it, or save a backup in Settings.": "Dieses Handy konnte die letzte \xC4nderung nicht speichern. Gib etwas Speicherplatz frei oder speichere eine Sicherung in den Einstellungen.",
+  "Your collection does not open right now": "Deine Sammlung l\xE4sst sich gerade nicht \xF6ffnen",
+  "It is saved on this phone, but the phone does not hand it over. Nothing was changed. Try again, or restart the phone.": "Sie ist auf diesem Handy gespeichert, aber das Handy gibt sie nicht heraus. Es wurde nichts ge\xE4ndert. Versuch es noch einmal oder starte das Handy neu.",
+  "Use the copy of the group": "Kopie der Gruppe verwenden",
+  "Use the copy of the group?": "Kopie der Gruppe verwenden?",
+  "What this phone had not sent yet would be missing.": "Was dieses Handy noch nicht gesendet hatte, w\xFCrde fehlen.",
+  "Use it": "Verwenden",
+  "Opening your collection\u2026": "Deine Sammlung wird ge\xF6ffnet\u2026",
+  "The date or time of this phone is wrong. Set it to automatic, or the days in the app will be wrong too.": "Datum oder Uhrzeit dieses Handys stimmt nicht. Stell sie auf automatisch, sonst sind auch die Tage in der App falsch.",
+  "New prices could not be loaded. These are from {date}.": "Neue Preise konnten nicht geladen werden. Diese sind vom {date}.",
+  "What went wrong lately on this phone": "Was auf diesem Handy zuletzt schiefging",
+  "The last problems, newest first. They stay on this phone and are never sent. Copy them when you ask somebody for help.": "Die letzten Probleme, das neueste zuerst. Sie bleiben auf diesem Handy und werden nie gesendet. Kopiere sie, wenn du jemanden um Hilfe bittest.",
+  "Earlier versions and photos stay in the GitHub repository of the group.": "Fr\xFChere Fassungen und Fotos bleiben im GitHub-Repository der Gruppe.",
+  "This group has no key for notifications yet. Whoever set up the group can add one, as the setup guide explains: the CardTrader key, or a key only for notifications.": "Diese Gruppe hat noch keinen Schl\xFCssel f\xFCr Mitteilungen. Wer die Gruppe eingerichtet hat, kann einen hinzuf\xFCgen, wie die Anleitung erkl\xE4rt: den CardTrader-Schl\xFCssel oder einen nur f\xFCr Mitteilungen.",
   "Notifications from Bindered are blocked on this phone. Allow them in the settings of the phone or browser, then come back here.": "Mitteilungen von Bindered sind auf diesem Handy gesperrt. Erlaube sie in den Einstellungen des Handys oder Browsers und komm dann zur\xFCck.",
   Prices: "Preise",
   "A wanted card or a price alert reached its price": "Eine gesuchte Karte oder ein Preisalarm hat den Preis erreicht",
@@ -9176,7 +9252,22 @@ var fr_default = {
   "took {n} items out of {name}": "a sorti {n} articles de {name}",
   'On an iPhone this works once Bindered is on the Home Screen: open it in Safari, tap Share, then "Add to Home Screen", and turn notifications on from there.': "Sur iPhone, \xE7a marche une fois Bindered sur l'\xE9cran d'accueil : ouvre-le dans Safari, touche Partager, puis \xAB Sur l'\xE9cran d'accueil \xBB, et active les notifications de l\xE0.",
   "This browser cannot receive notifications.": "Ce navigateur ne peut pas recevoir de notifications.",
-  "This group has no CardTrader key yet, and notifications need one. Whoever set up the group can add it, as the setup guide explains.": "Ce groupe n'a pas encore de cl\xE9 CardTrader, et les notifications en ont besoin. Celui qui a cr\xE9\xE9 le groupe peut l'ajouter, comme l'explique le guide.",
+  "This is not a picture.": "Ce n'est pas une image.",
+  "This picture is too large.": "Cette image est trop grande.",
+  "This phone could not save the last change. Free some space on it, or save a backup in Settings.": "Ce t\xE9l\xE9phone n'a pas pu enregistrer la derni\xE8re modification. Lib\xE8re un peu de place, ou enregistre une sauvegarde dans les R\xE9glages.",
+  "Your collection does not open right now": "Ta collection ne s'ouvre pas pour le moment",
+  "It is saved on this phone, but the phone does not hand it over. Nothing was changed. Try again, or restart the phone.": "Elle est enregistr\xE9e sur ce t\xE9l\xE9phone, mais le t\xE9l\xE9phone ne la rend pas disponible. Rien n'a \xE9t\xE9 modifi\xE9. R\xE9essaie, ou red\xE9marre le t\xE9l\xE9phone.",
+  "Use the copy of the group": "Utiliser la copie du groupe",
+  "Use the copy of the group?": "Utiliser la copie du groupe ?",
+  "What this phone had not sent yet would be missing.": "Ce que ce t\xE9l\xE9phone n'avait pas encore envoy\xE9 manquerait.",
+  "Use it": "L'utiliser",
+  "Opening your collection\u2026": "Ouverture de ta collection\u2026",
+  "The date or time of this phone is wrong. Set it to automatic, or the days in the app will be wrong too.": "La date ou l'heure de ce t\xE9l\xE9phone est fausse. Mets-la en automatique, sinon les jours dans l'app seront faux aussi.",
+  "New prices could not be loaded. These are from {date}.": "Les nouveaux prix n'ont pas pu \xEAtre charg\xE9s. Ceux-ci datent du {date}.",
+  "What went wrong lately on this phone": "Ce qui n'a pas march\xE9 r\xE9cemment sur ce t\xE9l\xE9phone",
+  "The last problems, newest first. They stay on this phone and are never sent. Copy them when you ask somebody for help.": "Les derniers probl\xE8mes, du plus r\xE9cent au plus ancien. Ils restent sur ce t\xE9l\xE9phone et ne sont jamais envoy\xE9s. Copie-les quand tu demandes de l'aide \xE0 quelqu'un.",
+  "Earlier versions and photos stay in the GitHub repository of the group.": "Les versions pr\xE9c\xE9dentes et les photos restent dans le d\xE9p\xF4t GitHub du groupe.",
+  "This group has no key for notifications yet. Whoever set up the group can add one, as the setup guide explains: the CardTrader key, or a key only for notifications.": "Ce groupe n'a pas encore de cl\xE9 pour les notifications. La personne qui a cr\xE9\xE9 le groupe peut en ajouter une, comme l'explique le guide : la cl\xE9 CardTrader, ou une cl\xE9 r\xE9serv\xE9e aux notifications.",
   "Notifications from Bindered are blocked on this phone. Allow them in the settings of the phone or browser, then come back here.": "Les notifications de Bindered sont bloqu\xE9es sur ce t\xE9l\xE9phone. Autorise-les dans les r\xE9glages du t\xE9l\xE9phone ou du navigateur, puis reviens ici.",
   Prices: "Prix",
   "A wanted card or a price alert reached its price": "Une carte recherch\xE9e ou une alerte a atteint son prix",
@@ -12170,7 +12261,22 @@ var es_default = {
   "took {n} items out of {name}": "ha sacado {n} art\xEDculos de {name}",
   'On an iPhone this works once Bindered is on the Home Screen: open it in Safari, tap Share, then "Add to Home Screen", and turn notifications on from there.': "En iPhone esto funciona con Bindered en la pantalla de inicio: \xE1brelo en Safari, toca Compartir, luego \xABA\xF1adir a pantalla de inicio\xBB, y activa las notificaciones desde ah\xED.",
   "This browser cannot receive notifications.": "Este navegador no puede recibir notificaciones.",
-  "This group has no CardTrader key yet, and notifications need one. Whoever set up the group can add it, as the setup guide explains.": "Este grupo a\xFAn no tiene clave de CardTrader, y las notificaciones la necesitan. Quien cre\xF3 el grupo puede a\xF1adirla, como explica la gu\xEDa.",
+  "This is not a picture.": "Esto no es una imagen.",
+  "This picture is too large.": "Esta imagen es demasiado grande.",
+  "This phone could not save the last change. Free some space on it, or save a backup in Settings.": "Este tel\xE9fono no pudo guardar el \xFAltimo cambio. Libera algo de espacio o guarda una copia en Ajustes.",
+  "Your collection does not open right now": "Tu colecci\xF3n no se abre ahora mismo",
+  "It is saved on this phone, but the phone does not hand it over. Nothing was changed. Try again, or restart the phone.": "Est\xE1 guardada en este tel\xE9fono, pero el tel\xE9fono no la entrega. No se ha cambiado nada. Int\xE9ntalo de nuevo o reinicia el tel\xE9fono.",
+  "Use the copy of the group": "Usar la copia del grupo",
+  "Use the copy of the group?": "\xBFUsar la copia del grupo?",
+  "What this phone had not sent yet would be missing.": "Faltar\xEDa lo que este tel\xE9fono a\xFAn no hab\xEDa enviado.",
+  "Use it": "Usarla",
+  "Opening your collection\u2026": "Abriendo tu colecci\xF3n\u2026",
+  "The date or time of this phone is wrong. Set it to automatic, or the days in the app will be wrong too.": "La fecha o la hora de este tel\xE9fono est\xE1 mal. Ponla en autom\xE1tico o los d\xEDas de la app tambi\xE9n estar\xE1n mal.",
+  "New prices could not be loaded. These are from {date}.": "No se pudieron cargar los precios nuevos. Estos son del {date}.",
+  "What went wrong lately on this phone": "Lo que ha fallado \xFAltimamente en este tel\xE9fono",
+  "The last problems, newest first. They stay on this phone and are never sent. Copy them when you ask somebody for help.": "Los \xFAltimos problemas, el m\xE1s reciente primero. Se quedan en este tel\xE9fono y nunca se env\xEDan. C\xF3pialos cuando pidas ayuda a alguien.",
+  "Earlier versions and photos stay in the GitHub repository of the group.": "Las versiones anteriores y las fotos siguen en el repositorio de GitHub del grupo.",
+  "This group has no key for notifications yet. Whoever set up the group can add one, as the setup guide explains: the CardTrader key, or a key only for notifications.": "Este grupo a\xFAn no tiene una clave para las notificaciones. Quien cre\xF3 el grupo puede a\xF1adir una, como explica la gu\xEDa: la de CardTrader o una solo para notificaciones.",
   "Notifications from Bindered are blocked on this phone. Allow them in the settings of the phone or browser, then come back here.": "Las notificaciones de Bindered est\xE1n bloqueadas en este m\xF3vil. Perm\xEDtelas en los ajustes del m\xF3vil o del navegador y vuelve aqu\xED.",
   Prices: "Precios",
   "A wanted card or a price alert reached its price": "Una carta buscada o una alerta ha llegado a su precio",
@@ -15164,7 +15270,22 @@ var ja_default = {
   "took {n} items out of {name}": "{name}\u304B\u3089{n}\u70B9\u3092\u5916\u3057\u307E\u3057\u305F",
   'On an iPhone this works once Bindered is on the Home Screen: open it in Safari, tap Share, then "Add to Home Screen", and turn notifications on from there.': "iPhone\u3067\u306F\u3001Bindered\u3092\u30DB\u30FC\u30E0\u753B\u9762\u306B\u8FFD\u52A0\u3059\u308B\u3068\u4F7F\u3048\u307E\u3059\u3002Safari\u3067\u958B\u304D\u3001\u300C\u5171\u6709\u300D\u304B\u3089\u300C\u30DB\u30FC\u30E0\u753B\u9762\u306B\u8FFD\u52A0\u300D\u3092\u9078\u3073\u3001\u305D\u3053\u304B\u3089\u901A\u77E5\u3092\u30AA\u30F3\u306B\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   "This browser cannot receive notifications.": "\u3053\u306E\u30D6\u30E9\u30A6\u30B6\u306F\u901A\u77E5\u3092\u53D7\u3051\u53D6\u308C\u307E\u305B\u3093\u3002",
-  "This group has no CardTrader key yet, and notifications need one. Whoever set up the group can add it, as the setup guide explains.": "\u3053\u306E\u30B0\u30EB\u30FC\u30D7\u306B\u306F\u307E\u3060CardTrader\u306E\u30AD\u30FC\u304C\u306A\u304F\u3001\u901A\u77E5\u306B\u306F\u305D\u308C\u304C\u5FC5\u8981\u3067\u3059\u3002\u30B0\u30EB\u30FC\u30D7\u3092\u4F5C\u3063\u305F\u4EBA\u304C\u30AC\u30A4\u30C9\u306E\u3068\u304A\u308A\u306B\u8FFD\u52A0\u3067\u304D\u307E\u3059\u3002",
+  "This is not a picture.": "\u3053\u308C\u306F\u753B\u50CF\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "This picture is too large.": "\u3053\u306E\u753B\u50CF\u306F\u5927\u304D\u3059\u304E\u307E\u3059\u3002",
+  "This phone could not save the last change. Free some space on it, or save a backup in Settings.": "\u6700\u5F8C\u306E\u5909\u66F4\u3092\u3053\u306E\u7AEF\u672B\u306B\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u7A7A\u304D\u5BB9\u91CF\u3092\u5897\u3084\u3059\u304B\u3001\u8A2D\u5B9A\u3067\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u3092\u4FDD\u5B58\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "Your collection does not open right now": "\u30B3\u30EC\u30AF\u30B7\u30E7\u30F3\u3092\u4ECA\u958B\u3051\u307E\u305B\u3093",
+  "It is saved on this phone, but the phone does not hand it over. Nothing was changed. Try again, or restart the phone.": "\u3053\u306E\u7AEF\u672B\u306B\u4FDD\u5B58\u3055\u308C\u3066\u3044\u307E\u3059\u304C\u3001\u7AEF\u672B\u304B\u3089\u8AAD\u307F\u51FA\u305B\u307E\u305B\u3093\u3002\u4F55\u3082\u5909\u66F4\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u3082\u3046\u4E00\u5EA6\u8A66\u3059\u304B\u3001\u7AEF\u672B\u3092\u518D\u8D77\u52D5\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "Use the copy of the group": "\u30B0\u30EB\u30FC\u30D7\u306E\u30B3\u30D4\u30FC\u3092\u4F7F\u3046",
+  "Use the copy of the group?": "\u30B0\u30EB\u30FC\u30D7\u306E\u30B3\u30D4\u30FC\u3092\u4F7F\u3044\u307E\u3059\u304B\uFF1F",
+  "What this phone had not sent yet would be missing.": "\u3053\u306E\u7AEF\u672B\u304C\u307E\u3060\u9001\u3063\u3066\u3044\u306A\u3044\u5909\u66F4\u306F\u5931\u308F\u308C\u307E\u3059\u3002",
+  "Use it": "\u4F7F\u3046",
+  "Opening your collection\u2026": "\u30B3\u30EC\u30AF\u30B7\u30E7\u30F3\u3092\u958B\u3044\u3066\u3044\u307E\u3059\u2026",
+  "The date or time of this phone is wrong. Set it to automatic, or the days in the app will be wrong too.": "\u3053\u306E\u7AEF\u672B\u306E\u65E5\u4ED8\u307E\u305F\u306F\u6642\u523B\u304C\u6B63\u3057\u304F\u3042\u308A\u307E\u305B\u3093\u3002\u81EA\u52D5\u8A2D\u5B9A\u306B\u3057\u306A\u3044\u3068\u3001\u30A2\u30D7\u30EA\u5185\u306E\u65E5\u4ED8\u3082\u305A\u308C\u307E\u3059\u3002",
+  "New prices could not be loaded. These are from {date}.": "\u65B0\u3057\u3044\u4FA1\u683C\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u8868\u793A\u4E2D\u306E\u4FA1\u683C\u306F{date}\u306E\u3082\u306E\u3067\u3059\u3002",
+  "What went wrong lately on this phone": "\u3053\u306E\u7AEF\u672B\u3067\u6700\u8FD1\u8D77\u304D\u305F\u554F\u984C",
+  "The last problems, newest first. They stay on this phone and are never sent. Copy them when you ask somebody for help.": "\u6700\u8FD1\u306E\u554F\u984C\u3092\u65B0\u3057\u3044\u9806\u306B\u8868\u793A\u3057\u307E\u3059\u3002\u3053\u306E\u7AEF\u672B\u306B\u6B8B\u308A\u3001\u9001\u4FE1\u3055\u308C\u308B\u3053\u3068\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u8AB0\u304B\u306B\u76F8\u8AC7\u3059\u308B\u3068\u304D\u306F\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "Earlier versions and photos stay in the GitHub repository of the group.": "\u4EE5\u524D\u306E\u30D0\u30FC\u30B8\u30E7\u30F3\u3068\u5199\u771F\u306F\u3001\u30B0\u30EB\u30FC\u30D7\u306EGitHub\u30EA\u30DD\u30B8\u30C8\u30EA\u306B\u6B8B\u308A\u307E\u3059\u3002",
+  "This group has no key for notifications yet. Whoever set up the group can add one, as the setup guide explains: the CardTrader key, or a key only for notifications.": "\u3053\u306E\u30B0\u30EB\u30FC\u30D7\u306B\u306F\u307E\u3060\u901A\u77E5\u7528\u306E\u30AD\u30FC\u304C\u3042\u308A\u307E\u305B\u3093\u3002\u30B0\u30EB\u30FC\u30D7\u3092\u4F5C\u3063\u305F\u4EBA\u304C\u3001\u30AC\u30A4\u30C9\u306E\u8AAC\u660E\u3069\u304A\u308A\u306B\u8FFD\u52A0\u3067\u304D\u307E\u3059\u3002CardTrader\u306E\u30AD\u30FC\u304B\u3001\u901A\u77E5\u5C02\u7528\u306E\u30AD\u30FC\u306E\u3069\u3061\u3089\u304B\u3067\u3059\u3002",
   "Notifications from Bindered are blocked on this phone. Allow them in the settings of the phone or browser, then come back here.": "\u3053\u306E\u30B9\u30DE\u30DB\u3067Bindered\u306E\u901A\u77E5\u304C\u30D6\u30ED\u30C3\u30AF\u3055\u308C\u3066\u3044\u307E\u3059\u3002\u30B9\u30DE\u30DB\u304B\u30D6\u30E9\u30A6\u30B6\u306E\u8A2D\u5B9A\u3067\u8A31\u53EF\u3057\u3066\u304B\u3089\u3001\u3053\u3053\u306B\u623B\u3063\u3066\u304F\u3060\u3055\u3044\u3002",
   Prices: "\u4FA1\u683C",
   "A wanted card or a price alert reached its price": "\u6B32\u3057\u3044\u30AB\u30FC\u30C9\u304B\u901A\u77E5\u304C\u8A2D\u5B9A\u306E\u4FA1\u683C\u306B\u5C4A\u3044\u305F",
@@ -16695,6 +16816,9 @@ function saver() {
     mark(file2, make) {
       later.set(file2, make);
     },
+    unmark(file2) {
+      later.delete(file2);
+    },
     flush(only = null) {
       for (const [file2, make] of [...later]) if (!only || only(file2)) {
         later.delete(file2);
@@ -17884,6 +18008,18 @@ import path2 from "node:path";
 // robot/files.js
 import fs2 from "node:fs";
 import { gunzipSync as gunzipSync2 } from "node:zlib";
+
+// src/core/net.js
+function webUrl(u) {
+  const s = typeof u === "string" ? u.trim() : "";
+  try {
+    return /^https?:$/.test(new URL(s).protocol) ? s : "";
+  } catch {
+    return "";
+  }
+}
+
+// robot/files.js
 var pause = (ms) => new Promise((r) => setTimeout(r, ms));
 var dayBefore = (today2, n) => new Date(Date.parse(today2) - n * 864e5).toISOString().slice(0, 10);
 var packed = (file2) => {
@@ -17893,6 +18029,11 @@ var packed = (file2) => {
     return null;
   }
 };
+var webLinks = (list2, fields = ["u"]) => (list2 || []).map((x) => {
+  const bad = fields.filter((k) => x && x[k] && !webUrl(x[k]));
+  return bad.length ? { ...x, ...Object.fromEntries(bad.map((k) => [k, ""])) } : x;
+});
+var rows = (j) => Array.isArray(j) ? j : j ? j.priceGuides || j.products || j.results || Object.values(j).find(Array.isArray) || [] : [];
 
 // robot/net.js
 var UA = { "User-Agent": "sleeved-price-robot/1.0 (personal collection tracker)" };
@@ -17933,19 +18074,20 @@ async function load(url, { as = "text", tries = 3, base = 1500, sleep = pause, r
   }
 }
 var SOON = "1f5124202d832b67e381518ad8b86be9";
-var asked = /* @__PURE__ */ new WeakMap();
+var night = /* @__PURE__ */ new WeakMap();
 function pictureState({ status, type = "", etag = "" }) {
   if (status === 404 || status === 403 && /\bxml\b/i.test(type)) return "missing";
   if (status >= 200 && status < 300) return etag.includes(SOON) ? "missing" : "there";
   return "unsure";
 }
-async function head(url, { get: get3 = fetch, timeout = 1e4, fresh = false } = {}) {
-  let known2 = asked.get(get3);
-  if (!known2) asked.set(get3, known2 = /* @__PURE__ */ new Map());
-  if (!fresh && known2.has(url)) return known2.get(url);
+async function head(url, { get: get3 = fetch, timeout = 1e4, fresh = false, memo = null, ttl = Infinity, now = Date.now } = {}) {
+  let known2 = memo || night.get(get3);
+  if (!known2) night.set(get3, known2 = /* @__PURE__ */ new Map());
+  const had = known2.get(url);
+  if (!fresh && had && now() - had.at <= ttl) return had.out;
   const r = await get3(url, { method: "HEAD", headers: UA, signal: AbortSignal.timeout(timeout) }), h = (k) => r.headers && r.headers.get && r.headers.get(k) || "";
   const out = { status: r.status, type: h("content-type"), etag: h("etag"), size: +h("content-length") || 0 };
-  if (pictureState(out) !== "unsure") known2.set(url, out);
+  if (pictureState(out) !== "unsure") known2.set(url, { at: now(), out });
   return out;
 }
 
@@ -20442,15 +20584,15 @@ async function readTournaments({ games, before: before2, hist, today: today2, lo
 }
 var cardsIn = (list2) => Object.values(list2 || {}).flat().filter((c) => c && c.name);
 function finder(cat, facts = null) {
-  const memo2 = /* @__PURE__ */ new Map(), coded = ["onepiece", "dragonball"].includes(cat.game), alias = facts && facts.alias || {};
+  const memo = /* @__PURE__ */ new Map(), coded = ["onepiece", "dragonball"].includes(cat.game), alias = facts && facts.alias || {};
   return ({ name: said2, set: set2 = "", number = "" }) => {
     const name = alias[plainName(said2)] || said2;
     const k = `${set2}|${number}|${name}`;
-    if (!memo2.has(k)) {
+    if (!memo.has(k)) {
       const f = findCard(coded ? { name, code: `${set2}-${number}`.toUpperCase() } : { name, set: set2, number: String(number).replace(/^0+(?=\d)/, "") }, cat);
-      memo2.set(k, f && (f.sure || cardKey2(cat.game, f.row[1]) === cardKey2(cat.game, name)) ? +f.row[0] : 0);
+      memo.set(k, f && (f.sure || cardKey2(cat.game, f.row[1]) === cardKey2(cat.game, name)) ? +f.row[0] : 0);
     }
-    return memo2.get(k);
+    return memo.get(k);
   };
 }
 function digest({ details, standings, pairings }, find) {
@@ -20874,27 +21016,27 @@ async function saveMeta({ read, magic, majors, games, out, before: before2, toda
       }
       const cat = prepareCatalog(load4(`catalog-${game}.json`)), facts = load4(`facts-${game}.json`);
       if (!cat || !raw2 && !big) continue;
-      const find = finder(cat, facts), whole = [];
+      const find = finder(cat, facts), whole2 = [];
       let formats;
       if (game === "magic") {
         formats = MAGIC2.map((f) => {
           const ev = magicEvents(raw2, find, f);
           groupLists(ev, cat, facts);
           if (ev.length < ENOUGH.events) return null;
-          whole.push({ k: f, ev });
+          whole2.push({ k: f, ev });
           return analyse(ev, { cat, facts, today: today2, k: f });
         }).filter(Boolean);
       } else {
         const byDay2 = (l) => l.sort((a, b) => b.d.localeCompare(a.d) || b.p - a.p), ev = raw2 ? byDay2([...raw2.old, ...raw2.fresh.map((x) => digest(x, find))]) : [];
         if (ev.length) write(path8.join(out, `meta-log-${game}.json.gz`), gzipSync2(JSON.stringify({ how: 1, ev })));
         formats = ev.length >= ENOUGH.events && ev.reduce((n, e) => n + e.p, 0) >= ENOUGH.players ? [analyse(ev, { cat, facts, today: today2 })] : [];
-        if (formats.length) whole.push({ k: "", ev });
+        if (formats.length) whole2.push({ k: "", ev });
         if (big) {
           const all = byDay2([...big.old, ...big.fresh.map((x) => digestMajor(x, find, cat, facts))]), live = all.filter((e) => e.d >= dayBefore(all[0].d, LIVE_DAYS[game]));
           if (all.length || big.seen.length) write(path8.join(out, `majors-log-${game}.json.gz`), gzipSync2(JSON.stringify({ how: 1, seen: big.seen, ev: live })));
           if (live.length >= 2) {
             formats.push(analyse(live, { cat, facts, today: today2, k: LIVE }));
-            whole.push({ k: LIVE, ev: live });
+            whole2.push({ k: LIVE, ev: live });
           }
         }
       }
@@ -20904,7 +21046,7 @@ async function saveMeta({ read, magic, majors, games, out, before: before2, toda
         continue;
       }
       write(path8.join(out, `meta-${game}.json`), JSON.stringify({ game, updated: today2, src: game === "magic" ? "mtgo" : "limitless", ...game === "magic" && raw2.rev ? { rev: raw2.rev } : {}, formats }));
-      const cups = wholeCups(whole, { cat, facts, latest: game === "magic" ? 12 : 24 });
+      const cups = wholeCups(whole2, { cat, facts, latest: game === "magic" ? 12 : 24 });
       write(path8.join(out, `cups-${game}.json`), JSON.stringify({ game, updated: today2, ...cups }));
       log2(`${game}: ${formats.map((f) => `${f.k ? `${f.k} ` : ""}${f.count} tournaments, ${f.players} players, ${f.lists} lists, ${f.matches} matches, ${f.decks.length} decks`).join("; ")}${raw2 && raw2.fresh ? `, ${raw2.fresh.length} new tonight` : ""}${big ? `, ${big.fresh.length} big ones` : ""}; ${cups.ev.length} whole tournaments`);
     } catch (e) {
@@ -22981,7 +23123,7 @@ function readScan(b, p, frame, scan, { from, to, high, low, restart }) {
     over = true;
     return 0;
   };
-  const whole = (c, o) => {
+  const whole2 = (c, o) => {
     const z = c.blocks;
     c.pred += signed(symbol(c.dc));
     z[o] = c.pred;
@@ -23058,7 +23200,7 @@ function readScan(b, p, frame, scan, { from, to, high, low, restart }) {
       run2--;
     }
   };
-  const one = !frame.late ? whole : from === 0 ? high ? dcMore : dcFirst : high ? acMore : acFirst;
+  const one = !frame.late ? whole2 : from === 0 ? high ? dcMore : dcFirst : high ? acMore : acFirst;
   const alone = scan.length === 1, c0 = scan[0];
   const total = alone ? c0.ow * c0.oh : frame.cols * frame.rows;
   for (const c of scan) c.pred = 0;
@@ -23263,7 +23405,7 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
     }
     const want = /* @__PURE__ */ new Map();
     for (const r of cat.rows) if (r[3] === 0 && r[7] && !base.has(r[7])) want.set(r[7], Math.max(want.get(r[7]) || 0, +r[0]));
-    const loose = /* @__PURE__ */ new Map(), whole = [], first2 = before2(`scan-${game}.json`), has = /* @__PURE__ */ new Set();
+    const loose = /* @__PURE__ */ new Map(), whole2 = [], first2 = before2(`scan-${game}.json`), has = /* @__PURE__ */ new Set();
     const take = (f) => {
       const p = Buffer.from(f.p, "base64");
       f.codes.forEach((c, i) => {
@@ -23279,13 +23421,13 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
         const f = before2(name);
         if (!fine(f)) continue;
         if (f.codes.filter((c) => want.has(c) && !has.has(c)).length > f.codes.length * 0.75) {
-          whole.push([name, f]);
+          whole2.push([name, f]);
           for (const c of f.codes) has.add(c);
         } else take(f);
       }
       take(first2);
     }
-    const g = { game, loose, whole, added: 0, left: 0 };
+    const g = { game, loose, whole: whole2, added: 0, left: 0 };
     games.push(g);
     for (const [c, id] of want) {
       if (has.has(c)) continue;
@@ -23312,14 +23454,14 @@ async function updateScan(catalogs, { app, hist, out, today: today2, log: log2, 
   await Promise.all(Array.from({ length: 8 }, work));
   for (const x of todo) x.g.left++;
   const pack = (codes, loose, game) => ({ table: index.table, ...game === STAMPED ? { clean: 1 } : {}, codes, p: Buffer.concat(codes.map((c) => loose.get(c))).toString("base64") });
-  for (const { game, loose, whole, added, left } of games) {
+  for (const { game, loose, whole: whole2, added, left } of games) {
     while (loose.size >= chunk * 1.25) {
       const f = pack([...loose.keys()].slice(0, chunk), loose, game);
-      whole.push([`scan-${game}-${createHash("sha1").update(f.p).digest("hex").slice(0, 8)}.json`, f]);
+      whole2.push([`scan-${game}-${createHash("sha1").update(f.p).digest("hex").slice(0, 8)}.json`, f]);
       for (const c of f.codes) loose.delete(c);
     }
-    for (const [name, f] of whole) write(path13.join(out, name), JSON.stringify(f));
-    if (loose.size || whole.length) write(path13.join(out, `scan-${game}.json`), JSON.stringify({ ...pack([...loose.keys()], loose, game), ...whole.length ? { more: whole.map((x) => x[0]) } : {} }));
+    for (const [name, f] of whole2) write(path13.join(out, name), JSON.stringify(f));
+    if (loose.size || whole2.length) write(path13.join(out, `scan-${game}.json`), JSON.stringify({ ...pack([...loose.keys()], loose, game), ...whole2.length ? { more: whole2.map((x) => x[0]) } : {} }));
     if (added || left) log2(`${game}: ${added} more cards can be scanned${left ? `, ${left} left for the next nights` : ""}`);
   }
   write(file2, JSON.stringify({ table: index.table, miss: missed2 }));
@@ -23361,7 +23503,7 @@ function copiesFor(items, wish) {
   return out.sort((a, b) => a.price - b.price);
 }
 async function findCopies(state, { ask: ask2, entries, bpCache = {}, log: log2 = console.log }) {
-  const finds = {}, memo2 = /* @__PURE__ */ new Map();
+  const finds = {}, memo = /* @__PURE__ */ new Map();
   let looked = 0;
   for (const w of list(state, "watch")) {
     const p = get(state, "products", w.pid), wish = p && wishOf(w, p);
@@ -23369,16 +23511,16 @@ async function findCopies(state, { ask: ask2, entries, bpCache = {}, log: log2 =
     const k = `${p.game}:${p.cm.id}`, id = (entries && entries.get(k) || {}).id || (bpCache[k] || {}).bpId;
     if (!id) continue;
     try {
-      if (!memo2.has(id)) {
+      if (!memo.has(id)) {
         const r = await ask2(`/marketplace/products?blueprint_id=${id}`);
-        memo2.set(id, Array.isArray(r) ? r : r && (r[String(id)] || Object.values(r).find(Array.isArray)) || []);
+        memo.set(id, Array.isArray(r) ? r : r && (r[String(id)] || Object.values(r).find(Array.isArray)) || []);
       }
     } catch (e) {
       log2(`finds: ${k} skipped:`, e.message);
       continue;
     }
     looked++;
-    const all = copiesFor(memo2.get(id), wish), best = all[0];
+    const all = copiesFor(memo.get(id), wish), best = all[0];
     finds[w.id] = best ? [best.price, wish.max ? all.filter((x) => x.price <= wish.max).length : all.length, best.what, best.lang, `https://www.cardtrader.com/cards/${id}`] : [0, 0, "", "", `https://www.cardtrader.com/cards/${id}`];
   }
   if (looked) log2(`finds: ${looked} wanted copies looked for, ${Object.values(finds).filter((x) => x[0]).length} on sale`);
@@ -23386,21 +23528,21 @@ async function findCopies(state, { ask: ask2, entries, bpCache = {}, log: log2 =
 }
 
 // robot/push.js
-import crypto from "node:crypto";
+import crypto2 from "node:crypto";
 import fs8 from "node:fs";
 import path14 from "node:path";
 var b64 = (b) => Buffer.from(b).toString("base64url");
 var raw = (s) => Buffer.from(String(s || ""), "base64url");
 var N2 = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
 function pairOf2(d) {
-  const ecdh = crypto.createECDH("prime256v1");
+  const ecdh = crypto2.createECDH("prime256v1");
   ecdh.setPrivateKey(d);
   const pub = ecdh.getPublicKey();
-  return { pub: b64(pub), key: crypto.createPrivateKey({ key: { kty: "EC", crv: "P-256", d: b64(d), x: b64(pub.subarray(1, 33)), y: b64(pub.subarray(33)) }, format: "jwk" }) };
+  return { pub: b64(pub), key: crypto2.createPrivateKey({ key: { kty: "EC", crv: "P-256", d: b64(d), x: b64(pub.subarray(1, 33)), y: b64(pub.subarray(33)) }, format: "jwk" }) };
 }
 function keysFrom(secret) {
   if (!secret) return null;
-  const seed = Buffer.from(crypto.hkdfSync("sha256", secret, "sleeved", "push notifications v1", 48));
+  const seed = Buffer.from(crypto2.hkdfSync("sha256", secret, "sleeved", "push notifications v1", 48));
   const d = BigInt(`0x${seed.toString("hex")}`) % (N2 - 1n) + 1n;
   return pairOf2(Buffer.from(d.toString(16).padStart(64, "0"), "hex"));
 }
@@ -23424,24 +23566,26 @@ var allowed = (endpoint) => SERVICES.test(String(endpoint || ""));
 function signFor(endpoint, keys, now = Date.now()) {
   const part = (o) => b64(JSON.stringify(o));
   const body = `${part({ typ: "JWT", alg: "ES256" })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1e3) + 12 * 3600, sub: keys.sub || PAGE })}`;
-  return `vapid t=${body}.${b64(crypto.sign("sha256", Buffer.from(body), { key: keys.key, dsaEncoding: "ieee-p1363" }))}, k=${keys.pub}`;
+  return `vapid t=${body}.${b64(crypto2.sign("sha256", Buffer.from(body), { key: keys.key, dsaEncoding: "ieee-p1363" }))}, k=${keys.pub}`;
 }
-function seal(text2, { p256dh, auth }, { salt = crypto.randomBytes(16), mine = null } = {}) {
-  const ecdh = crypto.createECDH("prime256v1");
+function seal(text2, { p256dh, auth }, { salt = crypto2.randomBytes(16), mine = null } = {}) {
+  const ecdh = crypto2.createECDH("prime256v1");
   if (mine) ecdh.setPrivateKey(mine);
   else ecdh.generateKeys();
   const theirs = raw(p256dh), pub = ecdh.getPublicKey(), shared = ecdh.computeSecret(theirs);
-  const hkdf = (key2, s, info, n) => Buffer.from(crypto.hkdfSync("sha256", key2, s, info, n));
+  const hkdf = (key2, s, info, n) => Buffer.from(crypto2.hkdfSync("sha256", key2, s, info, n));
   const ikm = hkdf(shared, raw(auth), Buffer.concat([Buffer.from("WebPush: info\0"), theirs, pub]), 32);
   const cek = hkdf(ikm, salt, "Content-Encoding: aes128gcm\0", 16), nonce = hkdf(ikm, salt, "Content-Encoding: nonce\0", 12);
-  const c = crypto.createCipheriv("aes-128-gcm", cek, nonce);
+  const c = crypto2.createCipheriv("aes-128-gcm", cek, nonce);
   const sealed = Buffer.concat([c.update(Buffer.concat([Buffer.from(text2), Buffer.from([2])])), c.final(), c.getAuthTag()]);
   const head2 = Buffer.alloc(5);
   head2.writeUInt32BE(4096, 0);
   head2[4] = pub.length;
   return Buffer.concat([salt, head2, pub, sealed]);
 }
-async function pushAll(phones, news, { keys, hist, today: today2, title = "Bindered", log: log2 = console.log, send = fetch }) {
+var AT_ONCE2 = 6;
+var WAIT = 2e4;
+async function pushAll(phones, news, { keys, hist, today: today2, title = "Bindered", log: log2 = console.log, send = fetch, until = Infinity, now = Date.now }) {
   const file2 = path14.join(hist, "push.json");
   let mem = {};
   try {
@@ -23452,30 +23596,36 @@ async function pushAll(phones, news, { keys, hist, today: today2, title = "Binde
   mem.gone ||= {};
   mem.maybe ||= {};
   const old = (d, n) => (Date.parse(today2) - Date.parse(d)) / 864e5 > n;
+  if (phones.length) disk.mark(file2, () => mem);
+  const waited = new Set(mem.next || []), line = [...phones].sort((a, b) => waited.has(b.id) - waited.has(a.id)), left = [];
   let sent = 0;
-  for (const ph of phones) {
-    if (!allowed(ph.endpoint) || !ph.p256dh || !ph.auth || mem.gone[ph.id] === ph.endpoint) continue;
+  const tell = async (ph) => {
+    if (!allowed(ph.endpoint) || !ph.p256dh || !ph.auth || mem.gone[ph.id] === ph.endpoint) return;
     const said2 = mem.said[ph.id] ||= {};
     const mine = news.filter((n) => (!n.who || !n.who.length || !ph.member || n.who.includes(ph.member)) && !said2[n.key] && !(ph.off || []).includes(n.kind));
-    if (!mine.length) continue;
+    if (!mine.length) return;
+    if (now() >= until) {
+      left.push(ph.id);
+      return;
+    }
     const lines = mine.map((n) => n.text(ph.lang || "en"));
     const body = [...lines.slice(0, 4), ...lines.length > 4 ? [`+${lines.length - 4}`] : []].join("\n");
     try {
       const r = await send(ph.endpoint, {
         method: "POST",
-        signal: AbortSignal.timeout(2e4),
+        signal: AbortSignal.timeout(Math.max(1, Math.min(WAIT, until - now()))),
         headers: { Authorization: signFor(ph.endpoint, keys), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "64800", Urgency: "normal" },
         body: seal(JSON.stringify({ title, body, go: mine.length === 1 ? mine[0].go || "" : "" }), ph)
       });
       if (r.status === 404 && mem.maybe[ph.id] !== ph.endpoint) {
         mem.maybe[ph.id] = ph.endpoint;
         log2("push: one phone not found, asked again next time");
-        continue;
+        return;
       }
       if (r.status === 404 || r.status === 410) {
         mem.gone[ph.id] = ph.endpoint;
         log2("push: a phone no longer wants messages");
-        continue;
+        return;
       }
       if (!r.ok) throw new Error(`${r.status} ${String(await r.text()).slice(0, 120)}`);
       for (const n of mine) said2[n.key] = today2;
@@ -23484,7 +23634,14 @@ async function pushAll(phones, news, { keys, hist, today: today2, title = "Binde
     } catch (e) {
       log2("push: one phone not reached:", e.message);
     }
-  }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE2 }, async () => {
+    while (line.length) await tell(line.shift());
+  }));
+  if (left.length) {
+    mem.next = left;
+    log2(`push: no time for ${left.length} phones, they come first next time`);
+  } else delete mem.next;
   const here = new Set(phones.map((p) => p.id));
   for (const id of Object.keys(mem.said)) {
     if (!here.has(id)) {
@@ -23494,9 +23651,10 @@ async function pushAll(phones, news, { keys, hist, today: today2, title = "Binde
     for (const [k, d] of Object.entries(mem.said[id])) if (old(d, 45) || /^(?:price|copy):/.test(k) && old(d, 7) && !news.some((n) => n.key === k)) delete mem.said[id][k];
   }
   for (const m of [mem.gone, mem.maybe]) for (const id of Object.keys(m)) if (!here.has(id)) delete m[id];
+  disk.unmark(file2);
   if (phones.length || fs8.existsSync(file2)) write(file2, mem);
   if (phones.length) log2(`push: ${news.length} things to say, ${sent} of ${phones.length} phones told`);
-  return { sent, gone: Object.keys(mem.gone) };
+  return { sent, left: left.length, gone: Object.keys(mem.gone) };
 }
 
 // src/core/calendar.js
@@ -23797,7 +23955,7 @@ async function releasePictures(list2, { pubs = /* @__PURE__ */ new Map(), get: g
   for (const [g, s] of sets) {
     delete s.img;
     const hit = s.c && !s.items.some((i) => i[1]) && (pubs.get(g) || []).find((x) => x[0] && x[0] === codeKey(s.c));
-    if (hit) {
+    if (hit && webUrl(hit[3])) {
       s.img = hit[3];
       theirs++;
     }
@@ -24758,10 +24916,11 @@ async function ask(o) {
     return null;
   }
 }
-var memo = /* @__PURE__ */ new WeakMap();
-function readRates({ get: get3 = fetch, ...o } = {}) {
-  if (!memo.has(get3)) memo.set(get3, ask({ get: get3, ...o }));
-  return memo.get(get3);
+var night2 = /* @__PURE__ */ new WeakMap();
+function readRates({ get: get3 = fetch, memo = night2, ttl = Infinity, now = Date.now, ...o } = {}) {
+  let x = memo.get(get3);
+  if (!x || now() - x.at > ttl) memo.set(get3, x = { at: now(), rates: ask({ get: get3, ...o }) });
+  return x.rates;
 }
 
 // robot/graders.js
@@ -25122,6 +25281,178 @@ var Health = class {
   }
 };
 
+// robot/lookup.js
+var CATEGORY = { pokemon: /^pok[eé]mon$/i, onepiece: /one piece/i, riftbound: /riftbound/i, dragonball: /dragon ball super/i, cyberpunk: /cyberpunk/i, lorcana: /lorcana/i, magic: /^magic/i, yugioh: /yu-?gi-?oh/i };
+var FUSION = /fusion world|\b(?:fb|fs|sb)-?\d{2}\b|\bfp-?\d{2,3}\b/i;
+var LARGE = 30;
+async function findImages(products, cache, catalogImgs = /* @__PURE__ */ new Map(), catalogs = /* @__PURE__ */ new Map(), { today: today2, tcgcsv, getJson, log: log2 = console.log, strict = true, health = null, first: first2 = /* @__PURE__ */ new Set(), missing = {}, pause: gap = 120, most: most2 = 150, late = () => false }) {
+  const why = (p, reason) => {
+    if (health) health.why(p.game, reason);
+  };
+  const need = [], alike = /* @__PURE__ */ new Map();
+  let found = 0;
+  for (const p of products) {
+    if (p.noimg || p.img && !p.img.auto) continue;
+    const cmId = p.cm && p.cm.id ? +p.cm.id : null;
+    if (cmId && catalogImgs.has(`${p.game}:${cmId}`)) {
+      cache[p.id] = { name: p.name, cmId, u: catalogImgs.get(`${p.game}:${cmId}`), tried: today2 };
+      found++;
+      continue;
+    }
+    const cat = p.kind === "sealed" && cmId && catalogs.get(p.game), row = cat && cat.like && cat.rows.find((r) => +r[0] === cmId);
+    if (row) alike.set(p.id, row);
+    const c = cache[p.id];
+    const staleCm = cmId && (!c || (c.cmId ? c.cmId !== cmId : strict && p.kind === "single"));
+    const lost = c && c.u && missing[(/\/product\/(\d+)_/.exec(c.u) || [])[1]];
+    if (!c || c.name !== p.name || staleCm || lost || row && c.u && !c.exact) {
+      need.push(p);
+      continue;
+    }
+    if (c.u) continue;
+    if ((Date.parse(today2) - Date.parse(c.tried || "2000-01-01")) / 864e5 >= 1) need.push(p);
+  }
+  if (!need.length) return found;
+  const cats = rows(await getJson(`${tcgcsv}/categories`, true));
+  if (!cats.length) {
+    log2("picture catalogue not reachable, will try again tomorrow");
+    return found;
+  }
+  const age = (p) => cache[p.id] && cache[p.id].tried || "";
+  need.sort((a, b) => first2.has(b.id) - first2.has(a.id) || (age(a) < age(b) ? -1 : age(a) > age(b) ? 1 : 0));
+  let fetched = 0;
+  const memo = /* @__PURE__ */ new Map();
+  const groupProducts = async (cat, gid) => {
+    const k = `${cat}/${gid}`, here = knownCategory(tcgcsv, cat);
+    if (memo.has(k)) return memo.get(k);
+    if (here) return { items: (await here).byGroup.get(gid) || [] };
+    if (fetched >= most2) return { skip: "cap_hit" };
+    if (late()) return { skip: "no_time" };
+    fetched++;
+    if (gap) await pause(gap);
+    const j = await getJson(`${tcgcsv}/${cat}/${gid}/products`, true), r = j ? { items: rows(j) } : { skip: "no_answer" };
+    memo.set(k, r);
+    return r;
+  };
+  const findTcgcsvCat = (game, p) => {
+    const re = CATEGORY[game], is = (x) => cats.find((c) => x.test(`${c.name || ""} ${c.displayName || ""}`));
+    if (!re) return null;
+    return game === "dragonball" && is(FUSION.test(`${p.name || ""} ${p.set || ""}`) ? /fusion world/i : /dragon ball super ccg/i) || cats.find((c) => re.test(String(c.name || "")) || re.test(String(c.displayName || "")));
+  };
+  const groupsByCat = /* @__PURE__ */ new Map(), langsOf2 = /* @__PURE__ */ new Map();
+  for (const [at2, p] of need.entries()) {
+    if (late()) {
+      for (const x of need.slice(at2)) why(x, "no_time");
+      log2(`pictures: no time left for ${need.length - at2} products, they are looked for next time`);
+      break;
+    }
+    const { game } = p, cmId = p.cm && p.cm.id ? +p.cm.id : null, none = (reason) => {
+      cache[p.id] = { name: p.name, cmId, u: null, tried: today2 };
+      why(p, reason);
+    };
+    const cat = findTcgcsvCat(game, p);
+    if (!cat) {
+      none("not_found");
+      continue;
+    }
+    if (!groupsByCat.has(cat.categoryId)) {
+      const here = knownCategory(tcgcsv, cat.categoryId);
+      groupsByCat.set(cat.categoryId, here ? (await here).groups : rows(await getJson(`${tcgcsv}/${cat.categoryId}/groups`, true)));
+    }
+    const groups = groupsByCat.get(cat.categoryId);
+    if (!groups.length) {
+      why(p, "no_answer");
+      continue;
+    }
+    const numM = String(p.name || "").match(/#([A-Za-z]*\d+[A-Za-z]*)\b|\b([A-Za-z]*\d+)\s*\/\s*\d+\b|\b(?:OP|EB|ST|PRB)\d{2}-(\d{3})\b|\b((?:FB|FS|SB|ST|BT|TB|DB|EB|EX|SD|FP|PR)\d{0,2}-\d{2,3}[A-Z]?)\b/i);
+    const wantNum = numM ? (numM[1] || numM[2] || numM[3] || numM[4]).replace(/^0+/, "").toLowerCase() : null;
+    if (strict && p.kind === "single" && cmId && !wantNum) {
+      none("no_card_number_strict");
+      continue;
+    }
+    const want = String(p.name).replace(/\b(PSA|BGS|CGC|SGC)\s*\d+(\.\d)?\b/i, " ");
+    const ranked = groups.map((g) => ({ g, s: Math.max(p.set ? coverage(p.set, g.name) : 0, coverage(g.name, `${p.name} ${p.set || ""}`)) })).filter((x) => x.s > 0.34).sort((a, b) => b.s - a.s).slice(0, 4).map((x) => x.g);
+    let pool = ranked.length ? ranked : groups.length <= LARGE ? groups : [], byCode = false;
+    if (!pool.length && (wantNum || p.kind === "sealed")) {
+      const mine = catalogs.get(game), row = mine && cmId && mine.rows.find((r) => +r[0] === cmId), codes = new Set(`${p.set || ""} ${p.name || ""}`.split(/[^A-Za-z0-9]+/).filter((w) => /^[A-Z0-9]{2,6}$/.test(w) && /[A-Z]/.test(w)));
+      if (row && mine.expCode && mine.expCode[row[2]]) codes.add(String(mine.expCode[row[2]]).toUpperCase());
+      pool = groups.filter((g) => codes.has(String(g.abbreviation || "").toUpperCase())).slice(0, 4);
+      byCode = pool.length > 0;
+    }
+    let best = null, bs = 0.55, skip = "";
+    if (alike.has(p.id) || byCode && p.kind === "sealed") {
+      const here = knownCategory(tcgcsv, cat.categoryId), lists = here ? (await here).byGroup : /* @__PURE__ */ new Map(), among = here ? groups : pool;
+      if (!here) for (const g of pool) {
+        const x = await groupProducts(cat.categoryId, g.groupId);
+        if (x.skip) skip = x.skip;
+        lists.set(g.groupId, x.items || []);
+      }
+      const row = alike.get(p.id), mine = catalogs.get(game);
+      if (row && !langsOf2.has(game)) langsOf2.set(game, inferExpLangs(mine));
+      const set2 = row && (mine.exp || {})[row[2]] || p.set || "", lang2 = detectRowLang(["", p.name, row ? row[2] : 0, 1], set2, row && langsOf2.get(game)[String(row[2])] || ""), hit = ["EU", "EN"].includes(lang2) && sameBox(p.name, set2, usBoxes(among, lists));
+      if (hit && hit.sure && !missing[hit.id]) best = [...lists.values()].flat().find((c) => +c.productId === hit.id);
+    } else for (const g of pool) {
+      const got = await groupProducts(cat.categoryId, g.groupId);
+      if (got.skip) {
+        skip = got.skip;
+        continue;
+      }
+      for (const c of got.items) {
+        if (!c.imageUrl || missing[c.productId]) continue;
+        const cname = c.cleanName || c.name;
+        if (p.kind === "sealed" && !compatibleSealed(want, cname)) continue;
+        if (byCode || strict && p.kind === "single" && cmId && wantNum) {
+          const numExt = (c.extendedData || []).find((e) => e.name === "Number");
+          const rawC = numExt ? String(numExt.value).trim().toLowerCase() : "";
+          const cNum = rawC.includes("-") && !wantNum.includes("-") ? rawC.split("-").pop().replace(/^0+/, "") : rawC.includes("/") ? rawC.split("/")[0].replace(/^0+/, "") : rawC.replace(/^0+/, "");
+          if (cNum ? cNum !== wantNum : byCode) continue;
+        }
+        const sc = p.kind === "sealed" ? Math.max(nameScore(want, cname), sealedNameScore(want, cname)) : nameScore(want, cname);
+        if (sc > bs) {
+          bs = sc;
+          best = c;
+        }
+      }
+      if (bs >= 0.99) break;
+    }
+    if (skip && !(best && bs >= 0.99)) {
+      why(p, skip);
+      continue;
+    }
+    if (!best) {
+      none(!pool.length && groups.length > LARGE ? "no_set_match_large_game" : "not_found");
+      continue;
+    }
+    cache[p.id] = { name: p.name, cmId, u: best.imageUrl, tried: today2, ...alike.has(p.id) ? { exact: 1 } : {} };
+    found++;
+  }
+  log2(`pictures: looked for ${need.length}, found ${found}, ${fetched} catalogue requests`);
+  return found;
+}
+
+// robot/chat.js
+async function notify(text2, { env = process.env, log: say = console.log, ...o } = {}) {
+  const { DISCORD_WEBHOOK, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID } = env, post = (url, name, body) => request(url, { name, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), timeout: 2e4, ...o });
+  if (!hasChat(env)) {
+    say("no chat configured, message not sent:\n" + text2);
+    return true;
+  }
+  let ok = true;
+  const go = async (work) => {
+    try {
+      await work();
+    } catch (e) {
+      ok = false;
+      say(`the message did not reach the chat: ${e.message}`);
+    }
+  };
+  if (DISCORD_WEBHOOK) await go(async () => {
+    for (let i = 0; i < text2.length; i += 1900) await post(DISCORD_WEBHOOK, "Discord", { content: text2.slice(i, i + 1900) });
+  });
+  if (TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID) await go(() => post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, "Telegram", { chat_id: TELEGRAM_CHAT_ID, text: text2.slice(0, 4e3) }));
+  return ok;
+}
+var hasChat = (env = process.env) => !!(env.DISCORD_WEBHOOK || env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
+
 // robot/setnames.js
 import fs12 from "node:fs";
 import path18 from "node:path";
@@ -25230,7 +25561,6 @@ var getJsonFor = (game) => async (url, optional = false) => {
     return null;
   }
 };
-var rows = (j) => Array.isArray(j) ? j : j ? j.priceGuides || j.products || j.results || Object.values(j).find(Array.isArray) || [] : [];
 var val = (x) => typeof x === "number" && x > 0 ? Math.round(x * 100) / 100 : null;
 function parseGuide(j) {
   const out = /* @__PURE__ */ new Map();
@@ -25299,147 +25629,8 @@ function loadHistory(hist = HIST, day2 = today) {
   }
   return all;
 }
-var CATEGORY = { pokemon: /^pok[eé]mon$/i, onepiece: /one piece/i, riftbound: /riftbound/i, dragonball: /dragon ball super/i, cyberpunk: /cyberpunk/i, lorcana: /lorcana/i, magic: /^magic/i, yugioh: /yu-?gi-?oh/i };
-var FUSION = /fusion world|\b(?:fb|fs|sb)-?\d{2}\b|\bfp-?\d{2,3}\b/i;
-var LARGE = 30;
-async function findImages(products, cache, catalogImgs = /* @__PURE__ */ new Map(), catalogs = /* @__PURE__ */ new Map(), { health = null, first: first2 = /* @__PURE__ */ new Set(), missing = {}, pause: gap = 120, most: most2 = 150, getJson = getJsonFor("pictures") } = {}) {
-  const strict = !process.env.CM_BASE;
-  const why = (p, reason) => {
-    if (health) health.why(p.game, reason);
-  };
-  const need = [], alike = /* @__PURE__ */ new Map();
-  let found = 0;
-  for (const p of products) {
-    if (p.noimg || p.img && !p.img.auto) continue;
-    const cmId = p.cm && p.cm.id ? +p.cm.id : null;
-    if (cmId && catalogImgs.has(`${p.game}:${cmId}`)) {
-      cache[p.id] = { name: p.name, cmId, u: catalogImgs.get(`${p.game}:${cmId}`), tried: today };
-      found++;
-      continue;
-    }
-    const cat = p.kind === "sealed" && cmId && catalogs.get(p.game), row = cat && cat.like && cat.rows.find((r) => +r[0] === cmId);
-    if (row) alike.set(p.id, row);
-    const c = cache[p.id];
-    const staleCm = cmId && (!c || (c.cmId ? c.cmId !== cmId : strict && p.kind === "single"));
-    const lost = c && c.u && missing[(/\/product\/(\d+)_/.exec(c.u) || [])[1]];
-    if (!c || c.name !== p.name || staleCm || lost || row && c.u && !c.exact) {
-      need.push(p);
-      continue;
-    }
-    if (c.u) continue;
-    if ((Date.parse(today) - Date.parse(c.tried || "2000-01-01")) / 864e5 >= 1) need.push(p);
-  }
-  if (!need.length) return found;
-  const cats = rows(await getJson(`${TCGCSV}/categories`, true));
-  if (!cats.length) {
-    log("picture catalogue not reachable, will try again tomorrow");
-    return found;
-  }
-  const age = (p) => cache[p.id] && cache[p.id].tried || "";
-  need.sort((a, b) => first2.has(b.id) - first2.has(a.id) || (age(a) < age(b) ? -1 : age(a) > age(b) ? 1 : 0));
-  let fetched = 0;
-  const memo2 = /* @__PURE__ */ new Map();
-  const groupProducts = async (cat, gid) => {
-    const k = `${cat}/${gid}`, here = knownCategory(TCGCSV, cat);
-    if (memo2.has(k)) return memo2.get(k);
-    if (here) return { items: (await here).byGroup.get(gid) || [] };
-    if (fetched >= most2) return { skip: "cap_hit" };
-    fetched++;
-    if (gap) await pause(gap);
-    const j = await getJson(`${TCGCSV}/${cat}/${gid}/products`, true), r = j ? { items: rows(j) } : { skip: "no_answer" };
-    memo2.set(k, r);
-    return r;
-  };
-  const findTcgcsvCat = (game, p) => {
-    const re = CATEGORY[game], is = (x) => cats.find((c) => x.test(`${c.name || ""} ${c.displayName || ""}`));
-    if (!re) return null;
-    return game === "dragonball" && is(FUSION.test(`${p.name || ""} ${p.set || ""}`) ? /fusion world/i : /dragon ball super ccg/i) || cats.find((c) => re.test(String(c.name || "")) || re.test(String(c.displayName || "")));
-  };
-  const groupsByCat = /* @__PURE__ */ new Map(), langsOf2 = /* @__PURE__ */ new Map();
-  for (const p of need) {
-    const { game } = p, cmId = p.cm && p.cm.id ? +p.cm.id : null, none = (reason) => {
-      cache[p.id] = { name: p.name, cmId, u: null, tried: today };
-      why(p, reason);
-    };
-    const cat = findTcgcsvCat(game, p);
-    if (!cat) {
-      none("not_found");
-      continue;
-    }
-    if (!groupsByCat.has(cat.categoryId)) {
-      const here = knownCategory(TCGCSV, cat.categoryId);
-      groupsByCat.set(cat.categoryId, here ? (await here).groups : rows(await getJson(`${TCGCSV}/${cat.categoryId}/groups`, true)));
-    }
-    const groups = groupsByCat.get(cat.categoryId);
-    if (!groups.length) {
-      why(p, "no_answer");
-      continue;
-    }
-    const numM = String(p.name || "").match(/#([A-Za-z]*\d+[A-Za-z]*)\b|\b([A-Za-z]*\d+)\s*\/\s*\d+\b|\b(?:OP|EB|ST|PRB)\d{2}-(\d{3})\b|\b((?:FB|FS|SB|ST|BT|TB|DB|EB|EX|SD|FP|PR)\d{0,2}-\d{2,3}[A-Z]?)\b/i);
-    const wantNum = numM ? (numM[1] || numM[2] || numM[3] || numM[4]).replace(/^0+/, "").toLowerCase() : null;
-    if (strict && p.kind === "single" && cmId && !wantNum) {
-      none("no_card_number_strict");
-      continue;
-    }
-    const want = String(p.name).replace(/\b(PSA|BGS|CGC|SGC)\s*\d+(\.\d)?\b/i, " ");
-    const ranked = groups.map((g) => ({ g, s: Math.max(p.set ? coverage(p.set, g.name) : 0, coverage(g.name, `${p.name} ${p.set || ""}`)) })).filter((x) => x.s > 0.34).sort((a, b) => b.s - a.s).slice(0, 4).map((x) => x.g);
-    let pool = ranked.length ? ranked : groups.length <= LARGE ? groups : [], byCode = false;
-    if (!pool.length && (wantNum || p.kind === "sealed")) {
-      const mine = catalogs.get(game), row = mine && cmId && mine.rows.find((r) => +r[0] === cmId), codes = new Set(`${p.set || ""} ${p.name || ""}`.split(/[^A-Za-z0-9]+/).filter((w) => /^[A-Z0-9]{2,6}$/.test(w) && /[A-Z]/.test(w)));
-      if (row && mine.expCode && mine.expCode[row[2]]) codes.add(String(mine.expCode[row[2]]).toUpperCase());
-      pool = groups.filter((g) => codes.has(String(g.abbreviation || "").toUpperCase())).slice(0, 4);
-      byCode = pool.length > 0;
-    }
-    let best = null, bs = 0.55, skip = "";
-    if (alike.has(p.id) || byCode && p.kind === "sealed") {
-      const here = knownCategory(TCGCSV, cat.categoryId), lists = here ? (await here).byGroup : /* @__PURE__ */ new Map(), among = here ? groups : pool;
-      if (!here) for (const g of pool) {
-        const x = await groupProducts(cat.categoryId, g.groupId);
-        if (x.skip) skip = x.skip;
-        lists.set(g.groupId, x.items || []);
-      }
-      const row = alike.get(p.id), mine = catalogs.get(game);
-      if (row && !langsOf2.has(game)) langsOf2.set(game, inferExpLangs(mine));
-      const set2 = row && (mine.exp || {})[row[2]] || p.set || "", lang2 = detectRowLang(["", p.name, row ? row[2] : 0, 1], set2, row && langsOf2.get(game)[String(row[2])] || ""), hit = ["EU", "EN"].includes(lang2) && sameBox(p.name, set2, usBoxes(among, lists));
-      if (hit && hit.sure && !missing[hit.id]) best = [...lists.values()].flat().find((c) => +c.productId === hit.id);
-    } else for (const g of pool) {
-      const got = await groupProducts(cat.categoryId, g.groupId);
-      if (got.skip) {
-        skip = got.skip;
-        continue;
-      }
-      for (const c of got.items) {
-        if (!c.imageUrl || missing[c.productId]) continue;
-        const cname = c.cleanName || c.name;
-        if (p.kind === "sealed" && !compatibleSealed(want, cname)) continue;
-        if (byCode || strict && p.kind === "single" && cmId && wantNum) {
-          const numExt = (c.extendedData || []).find((e) => e.name === "Number");
-          const rawC = numExt ? String(numExt.value).trim().toLowerCase() : "";
-          const cNum = rawC.includes("-") && !wantNum.includes("-") ? rawC.split("-").pop().replace(/^0+/, "") : rawC.includes("/") ? rawC.split("/")[0].replace(/^0+/, "") : rawC.replace(/^0+/, "");
-          if (cNum ? cNum !== wantNum : byCode) continue;
-        }
-        const sc = p.kind === "sealed" ? Math.max(nameScore(want, cname), sealedNameScore(want, cname)) : nameScore(want, cname);
-        if (sc > bs) {
-          bs = sc;
-          best = c;
-        }
-      }
-      if (bs >= 0.99) break;
-    }
-    if (skip && !(best && bs >= 0.99)) {
-      why(p, skip);
-      continue;
-    }
-    if (!best) {
-      none(!pool.length && groups.length > LARGE ? "no_set_match_large_game" : "not_found");
-      continue;
-    }
-    cache[p.id] = { name: p.name, cmId, u: best.imageUrl, tried: today, ...alike.has(p.id) ? { exact: 1 } : {} };
-    found++;
-  }
-  log(`pictures: looked for ${need.length}, found ${found}, ${fetched} catalogue requests`);
-  return found;
-}
+var findImages2 = (products, cache, catalogImgs, catalogs, o = {}) => findImages(products, cache, catalogImgs, catalogs, { today, tcgcsv: TCGCSV, log, strict: !process.env.CM_BASE, getJson: getJsonFor("pictures"), ...o });
+var notify2 = (text2, o = {}) => notify(text2, { log, ...o });
 function pagesOf(products, catalogs) {
   const out = {};
   for (const [game, cat] of catalogs) {
@@ -25480,28 +25671,6 @@ function buildTracked(history, quotes, updated) {
   }
   return { updated, d, p };
 }
-async function notify(text2, { env = process.env, log: say = log, ...o } = {}) {
-  const { DISCORD_WEBHOOK, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID } = env, post = (url, name, body) => request(url, { name, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), timeout: 2e4, ...o });
-  if (!hasChat(env)) {
-    say("no chat configured, message not sent:\n" + text2);
-    return true;
-  }
-  let ok = true;
-  const go = async (work) => {
-    try {
-      await work();
-    } catch (e) {
-      ok = false;
-      say(`the message did not reach the chat: ${e.message}`);
-    }
-  };
-  if (DISCORD_WEBHOOK) await go(async () => {
-    for (let i = 0; i < text2.length; i += 1900) await post(DISCORD_WEBHOOK, "Discord", { content: text2.slice(i, i + 1900) });
-  });
-  if (TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID) await go(() => post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, "Telegram", { chat_id: TELEGRAM_CHAT_ID, text: text2.slice(0, 4e3) }));
-  return ok;
-}
-var hasChat = (env = process.env) => !!(env.DISCORD_WEBHOOK || env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
 var saidToday = (last, day2) => last.updated && berlinDay(new Date(last.updated)) === day2 && Array.isArray(last.told) ? last.told : [];
 var DAILY = ["tournaments", "magic", "majors", "upcoming", "artists", "pictures", "scan", "releases", "offers", "fairs", "graders"];
 function planFor(last, day2, env = process.env) {
@@ -25578,7 +25747,7 @@ async function main() {
     return due.filter((x) => !h.ok(x) || poor.has(x) || x === "tournaments" && !h.ok("decks"));
   };
   if (plan.quick) log(`second run today: only prices, CardTrader, wanted copies and order pictures${due.length ? `, and what was not finished before: ${due.join(", ")}` : ""}`);
-  let tracked = null, whole = false, over = false;
+  let tracked = null, whole2 = false, over = false;
   const trackedFile = path19.join(OUT, "tracked.json");
   const saveShard = () => write(shardPath, shard);
   const keepTracked = () => disk.mark(trackedFile, () => tracked);
@@ -25594,7 +25763,7 @@ async function main() {
         log(`${cut}: saving what is there`);
         h.warn(`${cut}, so the run was cut short`);
       }
-      if (!whole) {
+      if (!whole2) {
         if (!priced) throw new Error("there are no prices yet");
         saveShard();
         tracked = { ...last, ...tracked || buildTracked(loadHistory(), quotes, (/* @__PURE__ */ new Date()).toISOString()) };
@@ -25645,7 +25814,7 @@ async function main() {
     process.exitCode = code;
     return code;
   };
-  rescue = () => whole ? finish("an error stopped the run") : 1;
+  rescue = () => whole2 ? finish("an error stopped the run") : 1;
   const SIGNALS = ["SIGTERM", "SIGINT"], onSignal = () => process.exit(finish("the run was told to stop"));
   const alarm = setTimeout(() => process.exit(finish("the time was up")), Math.max(0, time.end - Date.now()));
   for (const s2 of SIGNALS) process.on(s2, onSignal);
@@ -25863,8 +26032,10 @@ async function main() {
     const imgPath = path19.join(HIST, "images.json");
     const cache = readJson(imgPath, {});
     const ordered = list(state, "orders").flatMap((o) => (o.lines || []).map((l) => l && l.pid)).filter(Boolean);
+    disk.mark(imgPath, () => cache);
     if (late()) h.skip("picture lookup");
-    else await h.step("picture lookup", () => findImages(allProducts, cache, catalogImgs, catalogsByGame, { health: h, first: new Set(ordered), missing: readMissing(HIST) }));
+    else await h.step("picture lookup", () => findImages2(allProducts, cache, catalogImgs, catalogsByGame, { health: h, first: new Set(ordered), missing: readMissing(HIST), late }));
+    disk.unmark(imgPath);
     write(imgPath, cache);
     tracked.img = {};
     for (const p of allProducts) {
@@ -25897,7 +26068,7 @@ async function main() {
     if (online) log("no exchange rates tonight, the ones from before stay");
   }
   if (Array.isArray(last.told)) tracked.told = saidToday(last, today);
-  whole = true;
+  whole2 = true;
   keepTracked();
   log(`${priced} of ${products.length} tracked products priced for ${today}`);
   const [gone] = await Promise.all([
@@ -25939,14 +26110,14 @@ async function main() {
   const news = newsFor(state, { book: book2, finds, today, dictOf });
   for (const n of news) if (n.kind === "copy") lines.push(n.text(known(config.language)));
   const told = saidToday(last, today), fresh = lines.filter((x) => !told.includes(x));
-  if (!fresh.length || await notify(fresh.join("\n"))) tracked.told = [...told, ...fresh].slice(-200);
+  if (!fresh.length || await notify2(fresh.join("\n"))) tracked.told = [...told, ...fresh].slice(-200);
   else {
     tracked.told = told;
     h.warn("a message did not reach the chat");
   }
   keepTracked();
   if (pushKeys2) await h.step("notifications", async () => {
-    const { gone: left } = await pushAll(list(state, "phones"), news, { keys: pushKeys2, hist: HIST, today, title: s.groupName || "Bindered", log });
+    const { gone: left } = await pushAll(list(state, "phones"), news, { keys: pushKeys2, hist: HIST, today, title: s.groupName || "Bindered", log, until: time.end - 5e3 });
     if (left.length) {
       tracked.push.gone = left;
       keepTracked();
@@ -25955,12 +26126,12 @@ async function main() {
   const reportDay = Number(process.env.REPORT_WEEKDAY ?? 1);
   const [y, m, dd] = today.split("-").map(Number);
   if (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() === reportDay && !plan.again && list(state, "orders").length) {
-    if (!await notify(reportText(weeklyReport(state, book2, today), state, money, t))) h.warn("the weekly report did not reach the chat");
+    if (!await notify2(reportText(weeklyReport(state, book2, today), state, money, t))) h.warn("the weekly report did not reach the chat");
   }
   const next = await coming;
-  if (next) write(path19.join(OUT, "upcoming.json"), next);
+  if (next) write(path19.join(OUT, "upcoming.json"), { ...next, ev: webLinks(next.ev) });
   const where = await fairs;
-  if (where) write(path19.join(OUT, "fairs.json"), where);
+  if (where) write(path19.join(OUT, "fairs.json"), { ...where, ev: webLinks(where.ev) });
   if (tournaments) {
     await Promise.all(Object.values(tournaments));
     if (problems().length) throw new Error(`tracked.json is not right: ${problems().join(", ")}`);
@@ -26024,7 +26195,7 @@ async function main() {
     log("grading companies skipped:", e.message);
   }
   const silent = h.news();
-  if (silent.length && !await notify(silent.map(([name, n]) => t("{name} has brought nothing for {n} days. The app shows what was there before.", { name, n })).join("\n"))) for (const [name] of silent) h.told.delete(name);
+  if (silent.length && !await notify2(silent.map(([name, n]) => t("{name} has brought nothing for {n} days. The app shows what was there before.", { name, n })).join("\n"))) for (const [name] of silent) h.told.delete(name);
   finish();
 }
 if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`).href || import.meta.url === new URL(`file://${fs13.realpathSync(process.argv[1])}`).href)) {
@@ -26038,13 +26209,13 @@ export {
   buildTracked,
   cleanCmCategory,
   expansionLabels,
-  findImages,
+  findImages2 as findImages,
   gamesFor,
   getJsonFor,
   japaneseOnes,
   loadHistory,
   main,
-  notify,
+  notify2 as notify,
   pagesOf,
   parseGuide,
   planFor,

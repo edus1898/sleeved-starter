@@ -25,7 +25,10 @@ const WANTED = (process.env.ROBOT_SHA256 || '').trim().toLowerCase();
 const log = (...a) => console.log('[start]', ...a);
 const warn = (text) => { log(text); if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ⚠️ ${text}\n\n`); } catch { /* only a note */ } };
 const mark = (text) => createHash('sha256').update(text).digest('hex');
-const run = (file, until, more = {}) => spawnSync(process.execPath, [file], { stdio: 'inherit', timeout: Math.max(1, until - Date.now()), killSignal: 'SIGKILL', env: { ...process.env, ROBOT_DEADLINE: String(until), ...more } }).status === 0;
+// The robot gets what it knows by name, and nothing else this computer may hold in its settings. A new setting of the robot goes here too.
+const NEEDED = /^(?:PATH|HOME|TMPDIR|TZ|DATA_DIR|(?:ROBOT|GITHUB|TELEGRAM|VAPID)_\w+|CARDTRADER_TOKEN|DISCORD_WEBHOOK|(?:CT|CM|TCGCSV|APP)_BASE|REPORT_WEEKDAY|CATALOG_ENRICH)$/;
+const SETTINGS = Object.fromEntries(Object.entries(process.env).filter(([k]) => NEEDED.test(k)));
+const run = (file, until, more = {}) => spawnSync(process.execPath, [file], { stdio: 'inherit', timeout: Math.max(1, until - Date.now()), killSignal: 'SIGKILL', env: { ...SETTINGS, ROBOT_DEADLINE: String(until), ...more } }).status === 0;
 
 async function fetchNewest(folder) {
   const res = await fetch(NEWEST, { signal: AbortSignal.timeout(30000) });
@@ -35,7 +38,7 @@ async function fetchNewest(folder) {
   if (WANTED && mark(text) !== WANTED) throw Object.assign(new Error('its fingerprint is not the one in ROBOT_SHA256'), { loud: true });
   const file = path.join(folder, 'robot.mjs');
   fs.writeFileSync(file, text);
-  if (spawnSync(process.execPath, ['--check', file]).status !== 0) throw new Error('the file cannot run');
+  if (spawnSync(process.execPath, ['--check', file], { env: SETTINGS }).status !== 0) throw new Error('the file cannot run');
   return { file, name: mark(text).slice(0, 7) };
 }
 
