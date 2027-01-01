@@ -2,9 +2,14 @@ name: Update prices
 
 on:
   schedule:
-    # Every night at 03:17 UTC, after Cardmarket has published its daily price guide.
+    # Every night at 03:17 UTC, after Cardmarket has published its daily price guide. GitHub often starts it later.
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      full:
+        description: Read everything again, also what was read today
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -16,11 +21,13 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The robot saves what it has after 13 minutes at the latest. The rest is for saving and publishing.
+    timeout-minutes: 18
     steps:
-      - uses: actions/checkout@v4
+      # Pinned to exact versions, so nobody can change them unnoticed.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -28,28 +35,43 @@ jobs:
         run: node robot/update.mjs
         env:
           TZ: Europe/Berlin
+          ROBOT_FULL: ${{ inputs.full }}
           CARDTRADER_TOKEN: ${{ secrets.CARDTRADER_TOKEN }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # All optional, see README.md.
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          ROBOT_SHA256: ${{ secrets.ROBOT_SHA256 }}
 
       - name: Save price history
         run: |
           git config user.name "price-robot"
           git config user.email "price-robot@users.noreply.github.com"
           git add history
-          git diff --cached --quiet || git commit -m "Prices for $(TZ=Europe/Berlin date +%F)"
-          git pull --rebase --autostash
-          git push
+          if git diff --cached --quiet; then echo "Nothing new to save"; exit 0; fi
+          git commit -q -m "Prices for $(TZ=Europe/Berlin date +%F)"
+          for try in 1 2 3; do
+            if git pull -q --rebase --autostash && git push -q origin HEAD; then echo "Saved"; exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            sleep "${PAUSE:-10}"
+          done
+          echo "::warning::The price history of today could not be saved. The prices are published anyway."
 
       - name: Publish prices for the app
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd _market
-          git init -q -b market
-          git config user.name "price-robot"
-          git config user.email "price-robot@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Market snapshot $(TZ=Europe/Berlin date +%F)"
-          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" market
+          # Never publish a broken file: the app keeps showing the last good one.
+          node -e 'const x = JSON.parse(require("fs").readFileSync("_market/tracked.json", "utf8")); if (!/^\d{4}-\d\d-\d\d/.test(x.updated || "") || !Array.isArray(x.d) || !x.p || typeof x.p !== "object" || Array.isArray(x.p)) throw new Error("tracked.json is not right");'
+          # One commit without a past, made beside the checkout, with the sign-in the checkout already has.
+          export GIT_INDEX_FILE="$RUNNER_TEMP/market-index"
+          rm -f "$GIT_INDEX_FILE"
+          export GIT_DIR="$PWD/.git"
+          (cd _market && GIT_WORK_TREE="$PWD" git add -A -f .)
+          commit=$(git commit-tree "$(git write-tree)" -m "Market snapshot $(TZ=Europe/Berlin date +%F)")
+          for try in 1 2 3; do
+            if git push -q -f origin "$commit:refs/heads/market"; then echo "Published"; exit 0; fi
+            sleep "${PAUSE:-10}"
+          done
+          echo "::error::The prices could not be published. The app keeps showing the last ones."
+          exit 1
