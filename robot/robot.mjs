@@ -20001,7 +20001,7 @@ function learnLinks(hist, cards, catalogs, { pics = /* @__PURE__ */ new Map(), u
       const at2 = empty.get(+id), had = links[id];
       if (!had && !at2) continue;
       const own = pic && at2 && boxLangs.size < 2 && Math.max(coverage(plain7(at2.r[1]), pic[1]), coverage(plain7(pic[1]), at2.r[1])) >= 0.5 ? pic[0] : "";
-      const useful = us && (!at2 || !at2.us || fits2(at2.r, at2.us.get(us)));
+      const useful = us && (at2 ? !at2.us || fits2(at2.r, at2.us.get(us)) : typeof had !== "string");
       const want = useful ? us : own || (typeof had === "string" ? had : us) || had;
       if (want && want !== had) {
         links[id] = want;
@@ -25510,6 +25510,7 @@ function planFor(last, day2, env = process.env) {
 }
 var ASKED_BY = [[/^Limitless: tournaments$/, "tournaments"], [/^magic: tournaments$/, "magic"], [/: big tournaments$/, "majors"], [/: tournaments to come$/, "upcoming"], [/: artists$/, "artists"], [/^releases$/, "releases"], [/^fairs: /, "fairs"], [/^grading prices: /, "graders"], [/^CardTrader: sets/, "offers"]];
 var stepsToRepeat = (h) => new Set(Object.entries(h.memory().src).filter(([k, s]) => h.seen.has(k) && s.n === 1).map(([k]) => (ASKED_BY.find(([re]) => re.test(k)) || [])[1]).filter(Boolean));
+var addLearnt = (cat, links, us, missing) => fillPictures(cat.rows, links, us) - dropMissing(cat, missing);
 function resolveOrderImages(state, catalogsByGame, checkDate = today, { shaky = /* @__PURE__ */ new Set() } = {}) {
   const out = {};
   for (const o of list(state, "orders")) {
@@ -25976,7 +25977,7 @@ async function main() {
       const learnt = learnLinks(HIST, res.cards, catalogsByGame, { pics: res.pics, usLists }), links = learnt ? readLinks(HIST) : {};
       let more = 0;
       if (learnt) for (const [game, us] of usLists) {
-        const cat = catalogsByGame.get(game), n = cat ? fillPictures(cat.rows, links, us) : 0;
+        const cat = catalogsByGame.get(game), n = cat ? addLearnt(cat, links, us, readMissing(HIST)) : 0;
         if (n) {
           likeBoxes(cat);
           likeCards(cat);
@@ -26033,6 +26034,7 @@ if (process.argv[1] && (import.meta.url === new URL(`file://${process.argv[1]}`)
   });
 }
 export {
+  addLearnt,
   buildTracked,
   cleanCmCategory,
   expansionLabels,
