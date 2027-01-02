@@ -1276,7 +1276,7 @@ function buildBook(state, market2, basis = "trend") {
       odd: odd && source === "cardmarket" && quote ? +quote.low || 0 : 0,
       ask: langKey && market2 && market2.ask && market2.ask[langKey] || null,
       // The cheapest one of all languages is most likely Japanese like this one: 2 nearly always, 1 probably.
-      ...p.kind === "single" && (source === "cardmarket" || source === "cardtrader") ? { cond: sharesFor(p.game, market2), pcond: p.condition || "" } : {},
+      ...p.kind === "single" && (source === "cardmarket" || source === "cardtrader") ? { cond: sharesFor(p.game, market2), pcond: p.condition || "", byCond: langKey && market2 && market2.byCond && market2.byCond[langKey] || null } : {},
       jp: fit === "all" && pLang === "JP" && !(p.cm && p.cm.foil) && market2 && market2.likelyJp && market2.likelyJp[baseKey] || 0
     });
   }
@@ -4220,6 +4220,9 @@ var IT = {
   "A made-up collection to try everything": "Una collezione inventata per provare tutto",
   "This collection is only on this phone": "Questa collezione \xE8 solo su questo telefono",
   "Your last copy is from {date}.": "La tua ultima copia \xE8 del {date}.",
+  'On an iPhone, put Bindered on the Home Screen first: tap Share, then "Add to Home Screen", and start there. That app does not see what you enter in Safari, and Safari may clear a page you have not opened for a week.': `Su iPhone metti prima Bindered nella schermata Home: tocca Condividi, poi "Aggiungi alla schermata Home", e comincia da l\xEC. Quell'app non vede ci\xF2 che scrivi in Safari, e Safari pu\xF2 cancellare una pagina che non apri da una settimana.`,
+  "Did you start in Safari? Your cards stay there until you bring them along: in Safari open Backup and export in the Settings and choose Save a backup. Then restore it here.": "Hai cominciato in Safari? Le tue carte restano l\xEC finch\xE9 non le porti qui: in Safari apri Backup ed esportazione nelle Impostazioni e scegli Salva un backup. Poi ripristinalo qui.",
+  "Safari may clear it when you have not opened this page for a week, and the app on the Home Screen starts empty. Save a copy, add Bindered to the Home Screen and restore the copy there.": "Safari pu\xF2 cancellarla se non apri questa pagina da una settimana, e l'app nella schermata Home parte vuota. Salva una copia, aggiungi Bindered alla schermata Home e ripristina la copia l\xEC.",
   "If the phone is lost or its data is cleared, it is gone. Save a copy, or share it to keep it on two.": "Se perdi il telefono o ne cancelli i dati, sparisce. Salva una copia, o condividila per averla su due.",
   "Save a copy": "Salva una copia",
   "Share it": "Condividila",
@@ -4747,8 +4750,30 @@ var IT = {
   "Keep": "Tieni",
   "Optional": "Facoltative",
   "Reset defaults": "Ripristina",
-  "Show these in Collection": "Mostra queste in Collezione",
-  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name} non porta niente da {n} giorni. L\u2019app mostra quello che c\u2019era prima."
+  "Show these in Cards": "Mostra queste in Carte",
+  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name} non porta niente da {n} giorni. L\u2019app mostra quello che c\u2019era prima.",
+  "The large price is the cheapest on Cardmarket in any language and condition, the small one the usual price. Not graded.": "Il prezzo grande \xE8 il pi\xF9 basso su Cardmarket, in qualsiasi lingua e condizione; quello piccolo \xE8 il prezzo abituale. Non gradate.",
+  "Your whole collection and what it is worth": "Tutta la tua collezione e quanto vale",
+  "Collecting": "Collezionare",
+  "See what they cost, or add them": "Guarda quanto costano, o aggiungile",
+  "By condition": "Per condizione",
+  "yours": "la tua",
+  "The cheapest {lang} copy of each on CardTrader.": "La copia meno cara di ognuna su CardTrader, lingua: {lang}.",
+  "The cheapest copy of each on CardTrader.": "La copia meno cara di ognuna su CardTrader.",
+  "\u2248 is an estimate from the Near Mint price: Cardmarket has one price for all conditions.": "\u2248 \xE8 una stima dal prezzo Near Mint: Cardmarket ha un solo prezzo per tutte le condizioni.",
+  "usually {price}": "di solito {price}",
+  "usual price": "prezzo abituale",
+  "What to do with the cards": "Cosa fare con le carte",
+  "Usual price {price}": "Prezzo abituale {price}",
+  "Not graded it costs:": "Non gradata costa:",
+  "On CardTrader: {prices}": "Su CardTrader: {prices}",
+  "In the list: {n}": "Nella lista: {n}",
+  "Add to the list": "Metti in lista",
+  "The cheapest can be in any language and condition.": "La meno cara pu\xF2 essere in qualsiasi lingua e condizione.",
+  "The number on the label": "Il numero sull'etichetta",
+  "Now show the card itself, to see its prices.": "Ora inquadra la carta, per vedere i prezzi.",
+  "No {grade} of this card is for sale on CardTrader right now.": "Nessuna {grade} di questa carta \xE8 in vendita su CardTrader adesso.",
+  "Graded cards work too: keep the code on the label in the picture.": "Funziona anche con le carte gradate: tieni nell'inquadratura il codice sull'etichetta."
 };
 
 // src/core/lang/de.json
@@ -7213,6 +7238,9 @@ var de_default = {
   "A made-up collection to try everything": "Eine erfundene Sammlung zum Ausprobieren",
   "This collection is only on this phone": "Diese Sammlung ist nur auf diesem Handy",
   "Your last copy is from {date}.": "Deine letzte Kopie ist vom {date}.",
+  'On an iPhone, put Bindered on the Home Screen first: tap Share, then "Add to Home Screen", and start there. That app does not see what you enter in Safari, and Safari may clear a page you have not opened for a week.': "Lege Bindered auf dem iPhone zuerst auf den Home-Bildschirm: Tippe auf Teilen, dann auf \u201EZum Home-Bildschirm\u201C, und beginne dort. Diese App sieht nicht, was du in Safari eingibst, und Safari kann eine Seite l\xF6schen, die du eine Woche nicht ge\xF6ffnet hast.",
+  "Did you start in Safari? Your cards stay there until you bring them along: in Safari open Backup and export in the Settings and choose Save a backup. Then restore it here.": "Hast du in Safari angefangen? Deine Karten bleiben dort, bis du sie mitnimmst: \xD6ffne in Safari in den Einstellungen \u201ESicherung und Export\u201C und w\xE4hle \u201ESicherung speichern\u201C. Stelle sie dann hier wieder her.",
+  "Safari may clear it when you have not opened this page for a week, and the app on the Home Screen starts empty. Save a copy, add Bindered to the Home Screen and restore the copy there.": "Safari kann sie l\xF6schen, wenn du diese Seite eine Woche nicht ge\xF6ffnet hast, und die App auf dem Home-Bildschirm startet leer. Speichere eine Kopie, lege Bindered auf den Home-Bildschirm und stelle die Kopie dort wieder her.",
   "If the phone is lost or its data is cleared, it is gone. Save a copy, or share it to keep it on two.": "Geht das Handy verloren oder werden seine Daten gel\xF6scht, ist sie weg. Speichere eine Kopie oder teile sie, damit sie auf zweien ist.",
   "Save a copy": "Kopie speichern",
   "Share it": "Teilen",
@@ -7756,8 +7784,30 @@ var de_default = {
   Keep: "Behalten",
   Optional: "Zus\xE4tzlich",
   "Reset defaults": "Zur\xFCcksetzen",
-  "Show these in Collection": "In der Sammlung zeigen",
-  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name} hat seit {n} Tagen nichts geliefert. Die App zeigt, was vorher da war."
+  "Show these in Cards": "In Karten zeigen",
+  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name} hat seit {n} Tagen nichts geliefert. Die App zeigt, was vorher da war.",
+  "The large price is the cheapest on Cardmarket in any language and condition, the small one the usual price. Not graded.": "Der gro\xDFe Preis ist der g\xFCnstigste auf Cardmarket, egal in welcher Sprache und welchem Zustand, der kleine der \xFCbliche. Nicht gegradet.",
+  "Your whole collection and what it is worth": "Deine ganze Sammlung und was sie wert ist",
+  Collecting: "Sammeln",
+  "See what they cost, or add them": "Preise ansehen oder hinzuf\xFCgen",
+  "By condition": "Nach Zustand",
+  yours: "deine",
+  "The cheapest {lang} copy of each on CardTrader.": "Jeweils das g\xFCnstigste Exemplar auf CardTrader, Sprache: {lang}.",
+  "The cheapest copy of each on CardTrader.": "Jeweils das g\xFCnstigste Exemplar auf CardTrader.",
+  "\u2248 is an estimate from the Near Mint price: Cardmarket has one price for all conditions.": "\u2248 ist eine Sch\xE4tzung aus dem Near-Mint-Preis: Cardmarket hat einen einzigen Preis f\xFCr alle Zust\xE4nde.",
+  "usually {price}": "sonst {price}",
+  "usual price": "\xFCblicher Preis",
+  "What to do with the cards": "Was mit den Karten passiert",
+  "Usual price {price}": "\xDCblicher Preis {price}",
+  "Not graded it costs:": "Ungegradet kostet sie:",
+  "On CardTrader: {prices}": "Auf CardTrader: {prices}",
+  "In the list: {n}": "In der Liste: {n}",
+  "Add to the list": "Auf die Liste",
+  "The cheapest can be in any language and condition.": "Die g\xFCnstigste kann in jeder Sprache und jedem Zustand sein.",
+  "The number on the label": "Die Nummer auf dem Label",
+  "Now show the card itself, to see its prices.": "Zeig jetzt die Karte selbst, um ihre Preise zu sehen.",
+  "No {grade} of this card is for sale on CardTrader right now.": "Von dieser Karte ist gerade keine {grade} auf CardTrader zu haben.",
+  "Graded cards work too: keep the code on the label in the picture.": "Gegradete Karten gehen auch: Der Code auf dem Label muss im Bild sein."
 };
 
 // src/core/lang/fr.json
@@ -10222,6 +10272,9 @@ var fr_default = {
   "A made-up collection to try everything": "Une collection invent\xE9e pour tout essayer",
   "This collection is only on this phone": "Cette collection est seulement sur ce t\xE9l\xE9phone",
   "Your last copy is from {date}.": "Ta derni\xE8re copie date du {date}.",
+  'On an iPhone, put Bindered on the Home Screen first: tap Share, then "Add to Home Screen", and start there. That app does not see what you enter in Safari, and Safari may clear a page you have not opened for a week.': "Sur iPhone, mets d'abord Bindered sur l'\xE9cran d'accueil : touche Partager, puis \xAB Sur l'\xE9cran d'accueil \xBB, et commence l\xE0. Cette app ne voit pas ce que tu saisis dans Safari, et Safari peut effacer une page que tu n'as pas ouverte depuis une semaine.",
+  "Did you start in Safari? Your cards stay there until you bring them along: in Safari open Backup and export in the Settings and choose Save a backup. Then restore it here.": "Tu as commenc\xE9 dans Safari ? Tes cartes y restent tant que tu ne les am\xE8nes pas ici : dans Safari, ouvre \xAB Sauvegarde et export \xBB dans les r\xE9glages et choisis \xAB Faire une sauvegarde \xBB. Puis restaure-la ici.",
+  "Safari may clear it when you have not opened this page for a week, and the app on the Home Screen starts empty. Save a copy, add Bindered to the Home Screen and restore the copy there.": "Safari peut l'effacer si tu n'as pas ouvert cette page depuis une semaine, et l'app sur l'\xE9cran d'accueil d\xE9marre vide. Enregistre une copie, mets Bindered sur l'\xE9cran d'accueil et restaure la copie l\xE0-bas.",
   "If the phone is lost or its data is cleared, it is gone. Save a copy, or share it to keep it on two.": "Si le t\xE9l\xE9phone est perdu ou ses donn\xE9es effac\xE9es, elle dispara\xEEt. Enregistre une copie, ou partage-la pour l'avoir sur deux.",
   "Save a copy": "Enregistrer une copie",
   "Share it": "La partager",
@@ -10765,8 +10818,30 @@ var fr_default = {
   Keep: "Garder",
   Optional: "En option",
   "Reset defaults": "R\xE9initialiser",
-  "Show these in Collection": "Les voir dans la collection",
-  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name} n\u2019a rien apport\xE9 depuis {n} jours. L\u2019appli montre ce qu\u2019il y avait avant."
+  "Show these in Cards": "Les voir dans Cartes",
+  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name} n\u2019a rien apport\xE9 depuis {n} jours. L\u2019appli montre ce qu\u2019il y avait avant.",
+  "The large price is the cheapest on Cardmarket in any language and condition, the small one the usual price. Not graded.": "Le grand prix est le moins cher sur Cardmarket, toutes langues et tous \xE9tats confondus, le petit est le prix habituel. Non grad\xE9es.",
+  "Your whole collection and what it is worth": "Toute ta collection et ce qu'elle vaut",
+  Collecting: "Collectionner",
+  "See what they cost, or add them": "Voir leur prix, ou les ajouter",
+  "By condition": "Selon l'\xE9tat",
+  yours: "la tienne",
+  "The cheapest {lang} copy of each on CardTrader.": "L'exemplaire le moins cher de chaque \xE9tat sur CardTrader, langue : {lang}.",
+  "The cheapest copy of each on CardTrader.": "L'exemplaire le moins cher de chaque \xE9tat sur CardTrader.",
+  "\u2248 is an estimate from the Near Mint price: Cardmarket has one price for all conditions.": "\u2248 est une estimation \xE0 partir du prix Near Mint : Cardmarket a un seul prix pour tous les \xE9tats.",
+  "usually {price}": "d'habitude {price}",
+  "usual price": "prix habituel",
+  "What to do with the cards": "Que faire des cartes",
+  "Usual price {price}": "Prix habituel {price}",
+  "Not graded it costs:": "Non grad\xE9e, elle co\xFBte :",
+  "On CardTrader: {prices}": "Sur CardTrader : {prices}",
+  "In the list: {n}": "Dans la liste : {n}",
+  "Add to the list": "Ajouter \xE0 la liste",
+  "The cheapest can be in any language and condition.": "La moins ch\xE8re peut \xEAtre dans n'importe quelle langue et n'importe quel \xE9tat.",
+  "The number on the label": "Le num\xE9ro sur l'\xE9tiquette",
+  "Now show the card itself, to see its prices.": "Montre maintenant la carte elle-m\xEAme pour voir ses prix.",
+  "No {grade} of this card is for sale on CardTrader right now.": "Aucune {grade} de cette carte n'est en vente sur CardTrader en ce moment.",
+  "Graded cards work too: keep the code on the label in the picture.": "Les cartes grad\xE9es marchent aussi : garde le code de l'\xE9tiquette dans l'image."
 };
 
 // src/core/lang/es.json
@@ -13231,6 +13306,9 @@ var es_default = {
   "A made-up collection to try everything": "Una colecci\xF3n inventada para probarlo todo",
   "This collection is only on this phone": "Esta colecci\xF3n est\xE1 solo en este tel\xE9fono",
   "Your last copy is from {date}.": "Tu \xFAltima copia es del {date}.",
+  'On an iPhone, put Bindered on the Home Screen first: tap Share, then "Add to Home Screen", and start there. That app does not see what you enter in Safari, and Safari may clear a page you have not opened for a week.': "En iPhone, pon primero Bindered en la pantalla de inicio: toca Compartir, luego \xABA\xF1adir a pantalla de inicio\xBB, y empieza all\xED. Esa app no ve lo que escribes en Safari, y Safari puede borrar una p\xE1gina que no abres desde hace una semana.",
+  "Did you start in Safari? Your cards stay there until you bring them along: in Safari open Backup and export in the Settings and choose Save a backup. Then restore it here.": "\xBFEmpezaste en Safari? Tus cartas se quedan all\xED hasta que las traigas: en Safari abre \xABCopia de seguridad y exportar\xBB en los ajustes y elige \xABGuardar una copia\xBB. Luego recup\xE9rala aqu\xED.",
+  "Safari may clear it when you have not opened this page for a week, and the app on the Home Screen starts empty. Save a copy, add Bindered to the Home Screen and restore the copy there.": "Safari puede borrarla si llevas una semana sin abrir esta p\xE1gina, y la app de la pantalla de inicio empieza vac\xEDa. Guarda una copia, a\xF1ade Bindered a la pantalla de inicio y recupera la copia all\xED.",
   "If the phone is lost or its data is cleared, it is gone. Save a copy, or share it to keep it on two.": "Si pierdes el tel\xE9fono o se borran sus datos, desaparece. Guarda una copia o comp\xE1rtela para tenerla en dos.",
   "Save a copy": "Guardar una copia",
   "Share it": "Compartirla",
@@ -13774,8 +13852,30 @@ var es_default = {
   Keep: "Guardar",
   Optional: "Opcional",
   "Reset defaults": "Restablecer",
-  "Show these in Collection": "Ver estas en la colecci\xF3n",
-  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name} no ha tra\xEDdo nada desde hace {n} d\xEDas. La app muestra lo que hab\xEDa antes."
+  "Show these in Cards": "Ver estas en Cartas",
+  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name} no ha tra\xEDdo nada desde hace {n} d\xEDas. La app muestra lo que hab\xEDa antes.",
+  "The large price is the cheapest on Cardmarket in any language and condition, the small one the usual price. Not graded.": "El precio grande es el m\xE1s barato en Cardmarket, en cualquier idioma y estado; el peque\xF1o es el habitual. Sin gradear.",
+  "Your whole collection and what it is worth": "Toda tu colecci\xF3n y lo que vale",
+  Collecting: "Coleccionar",
+  "See what they cost, or add them": "Mira cu\xE1nto cuestan o a\xF1\xE1delas",
+  "By condition": "Seg\xFAn el estado",
+  yours: "la tuya",
+  "The cheapest {lang} copy of each on CardTrader.": "La copia m\xE1s barata de cada estado en CardTrader, idioma: {lang}.",
+  "The cheapest copy of each on CardTrader.": "La copia m\xE1s barata de cada estado en CardTrader.",
+  "\u2248 is an estimate from the Near Mint price: Cardmarket has one price for all conditions.": "\u2248 es una estimaci\xF3n a partir del precio Near Mint: Cardmarket tiene un solo precio para todos los estados.",
+  "usually {price}": "normalmente {price}",
+  "usual price": "precio habitual",
+  "What to do with the cards": "Qu\xE9 hacer con las cartas",
+  "Usual price {price}": "Precio habitual {price}",
+  "Not graded it costs:": "Sin gradear cuesta:",
+  "On CardTrader: {prices}": "En CardTrader: {prices}",
+  "In the list: {n}": "En la lista: {n}",
+  "Add to the list": "A\xF1adir a la lista",
+  "The cheapest can be in any language and condition.": "La m\xE1s barata puede estar en cualquier idioma y estado.",
+  "The number on the label": "El n\xFAmero de la etiqueta",
+  "Now show the card itself, to see its prices.": "Ahora enfoca la carta para ver sus precios.",
+  "No {grade} of this card is for sale on CardTrader right now.": "Ahora mismo no hay ninguna {grade} de esta carta a la venta en CardTrader.",
+  "Graded cards work too: keep the code on the label in the picture.": "Tambi\xE9n sirve con cartas gradeadas: mant\xE9n el c\xF3digo de la etiqueta dentro de la imagen."
 };
 
 // src/core/lang/ja.json
@@ -16240,6 +16340,9 @@ var ja_default = {
   "A made-up collection to try everything": "\u67B6\u7A7A\u306E\u30B3\u30EC\u30AF\u30B7\u30E7\u30F3\u3067\u8A66\u305B\u307E\u3059",
   "This collection is only on this phone": "\u3053\u306E\u30B3\u30EC\u30AF\u30B7\u30E7\u30F3\u306F\u3053\u306E\u30B9\u30DE\u30DB\u306B\u3057\u304B\u3042\u308A\u307E\u305B\u3093",
   "Your last copy is from {date}.": "\u6700\u5F8C\u306E\u30B3\u30D4\u30FC\u306F{date}\u3067\u3059\u3002",
+  'On an iPhone, put Bindered on the Home Screen first: tap Share, then "Add to Home Screen", and start there. That app does not see what you enter in Safari, and Safari may clear a page you have not opened for a week.': "iPhone\u3067\u306F\u3001\u307E\u305ABindered\u3092\u30DB\u30FC\u30E0\u753B\u9762\u306B\u8FFD\u52A0\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u300C\u5171\u6709\u300D\u304B\u3089\u300C\u30DB\u30FC\u30E0\u753B\u9762\u306B\u8FFD\u52A0\u300D\u3092\u9078\u3073\u3001\u305D\u3053\u304B\u3089\u59CB\u3081\u307E\u3059\u3002\u305D\u306E\u30A2\u30D7\u30EA\u304B\u3089\u306FSafari\u3067\u5165\u529B\u3057\u305F\u5185\u5BB9\u304C\u898B\u3048\u305A\u30011\u9031\u9593\u958B\u3044\u3066\u3044\u306A\u3044\u30DA\u30FC\u30B8\u306FSafari\u304C\u6D88\u3059\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002",
+  "Did you start in Safari? Your cards stay there until you bring them along: in Safari open Backup and export in the Settings and choose Save a backup. Then restore it here.": "Safari\u3067\u59CB\u3081\u307E\u3057\u305F\u304B\uFF1F\u30AB\u30FC\u30C9\u306F\u81EA\u52D5\u3067\u306F\u79FB\u308A\u307E\u305B\u3093\u3002Safari\u3067\u8A2D\u5B9A\u306E\u300C\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u3068\u66F8\u304D\u51FA\u3057\u300D\u3092\u958B\u304D\u3001\u300C\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u3092\u4FDD\u5B58\u300D\u3092\u9078\u3093\u3067\u304B\u3089\u3001\u3053\u3053\u3067\u5FA9\u5143\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "Safari may clear it when you have not opened this page for a week, and the app on the Home Screen starts empty. Save a copy, add Bindered to the Home Screen and restore the copy there.": "\u3053\u306E\u30DA\u30FC\u30B8\u30921\u9031\u9593\u958B\u304B\u306A\u3044\u3068\u3001Safari\u304C\u6D88\u3059\u3053\u3068\u304C\u3042\u308A\u307E\u3059\u3002\u307E\u305F\u3001\u30DB\u30FC\u30E0\u753B\u9762\u306E\u30A2\u30D7\u30EA\u306F\u7A7A\u306E\u72B6\u614B\u3067\u59CB\u307E\u308A\u307E\u3059\u3002\u30B3\u30D4\u30FC\u3092\u4FDD\u5B58\u3057\u3001Bindered\u3092\u30DB\u30FC\u30E0\u753B\u9762\u306B\u8FFD\u52A0\u3057\u3066\u3001\u305D\u3053\u3067\u30B3\u30D4\u30FC\u3092\u5FA9\u5143\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   "If the phone is lost or its data is cleared, it is gone. Save a copy, or share it to keep it on two.": "\u30B9\u30DE\u30DB\u3092\u306A\u304F\u3057\u305F\u308A\u3001\u30C7\u30FC\u30BF\u304C\u6D88\u3048\u305F\u308A\u3059\u308B\u3068\u5931\u308F\u308C\u307E\u3059\u3002\u30B3\u30D4\u30FC\u3092\u4FDD\u5B58\u3059\u308B\u304B\u3001\u5171\u6709\u3057\u30662\u53F0\u306B\u7F6E\u304D\u307E\u3057\u3087\u3046\u3002",
   "Save a copy": "\u30B3\u30D4\u30FC\u3092\u4FDD\u5B58",
   "Share it": "\u5171\u6709\u3059\u308B",
@@ -16783,8 +16886,30 @@ var ja_default = {
   Keep: "\u6B8B\u3059\u6570",
   Optional: "\u8FFD\u52A0",
   "Reset defaults": "\u521D\u671F\u8A2D\u5B9A\u306B\u623B\u3059",
-  "Show these in Collection": "\u30B3\u30EC\u30AF\u30B7\u30E7\u30F3\u3067\u8868\u793A",
-  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name}\u304B\u3089{n}\u65E5\u9593\u3001\u4F55\u3082\u5C4A\u3044\u3066\u3044\u307E\u305B\u3093\u3002\u30A2\u30D7\u30EA\u306B\u306F\u4EE5\u524D\u306E\u5185\u5BB9\u304C\u8868\u793A\u3055\u308C\u307E\u3059\u3002"
+  "Show these in Cards": "\u300C\u30AB\u30FC\u30C9\u300D\u3067\u8868\u793A",
+  "{name} has brought nothing for {n} days. The app shows what was there before.": "{name}\u304B\u3089{n}\u65E5\u9593\u3001\u4F55\u3082\u5C4A\u3044\u3066\u3044\u307E\u305B\u3093\u3002\u30A2\u30D7\u30EA\u306B\u306F\u4EE5\u524D\u306E\u5185\u5BB9\u304C\u8868\u793A\u3055\u308C\u307E\u3059\u3002",
+  "The large price is the cheapest on Cardmarket in any language and condition, the small one the usual price. Not graded.": "\u5927\u304D\u3044\u4FA1\u683C\u306FCardmarket\u306E\u6700\u5B89\u5024\uFF08\u8A00\u8A9E\u30FB\u72B6\u614B\u306F\u554F\u308F\u305A\uFF09\u3001\u5C0F\u3055\u3044\u4FA1\u683C\u306F\u901A\u5E38\u4FA1\u683C\u3067\u3059\u3002\u672A\u9451\u5B9A\u54C1\u306E\u4FA1\u683C\u3067\u3059\u3002",
+  "Your whole collection and what it is worth": "\u30B3\u30EC\u30AF\u30B7\u30E7\u30F3\u5168\u4F53\u3068\u305D\u306E\u4FA1\u5024",
+  Collecting: "\u53CE\u96C6",
+  "See what they cost, or add them": "\u4FA1\u683C\u3092\u898B\u308B\u3001\u307E\u305F\u306F\u8FFD\u52A0\u3059\u308B",
+  "By condition": "\u72B6\u614B\u5225\u306E\u4FA1\u683C",
+  yours: "\u3042\u306A\u305F\u306E\u30AB\u30FC\u30C9",
+  "The cheapest {lang} copy of each on CardTrader.": "CardTrader\u3067\u306E\u5404\u72B6\u614B\u306E\u6700\u5B89\u5024\uFF08\u8A00\u8A9E\uFF1A{lang}\uFF09\u3002",
+  "The cheapest copy of each on CardTrader.": "CardTrader\u3067\u306E\u5404\u72B6\u614B\u306E\u6700\u5B89\u5024\u3002",
+  "\u2248 is an estimate from the Near Mint price: Cardmarket has one price for all conditions.": "\u2248\u306FNear Mint\u306E\u4FA1\u683C\u304B\u3089\u306E\u76EE\u5B89\u3067\u3059\u3002Cardmarket\u306E\u4FA1\u683C\u306F\u72B6\u614B\u5225\u306B\u5206\u304B\u308C\u3066\u3044\u307E\u305B\u3093\u3002",
+  "usually {price}": "\u901A\u5E38 {price}",
+  "usual price": "\u901A\u5E38\u4FA1\u683C",
+  "What to do with the cards": "\u30AB\u30FC\u30C9\u3092\u3069\u3046\u3059\u308B\u304B",
+  "Usual price {price}": "\u901A\u5E38\u4FA1\u683C {price}",
+  "Not graded it costs:": "\u672A\u9451\u5B9A\u306E\u4FA1\u683C\uFF1A",
+  "On CardTrader: {prices}": "CardTrader\uFF1A{prices}",
+  "In the list: {n}": "\u30EA\u30B9\u30C8\u5185\uFF1A{n}",
+  "Add to the list": "\u30EA\u30B9\u30C8\u306B\u8FFD\u52A0",
+  "The cheapest can be in any language and condition.": "\u6700\u5B89\u5024\u306E\u30AB\u30FC\u30C9\u306F\u3001\u8A00\u8A9E\u3084\u72B6\u614B\u304C\u3055\u307E\u3056\u307E\u3067\u3059\u3002",
+  "The number on the label": "\u30E9\u30D9\u30EB\u306E\u756A\u53F7",
+  "Now show the card itself, to see its prices.": "\u6B21\u306B\u30AB\u30FC\u30C9\u672C\u4F53\u3092\u6620\u3059\u3068\u4FA1\u683C\u304C\u8868\u793A\u3055\u308C\u307E\u3059\u3002",
+  "No {grade} of this card is for sale on CardTrader right now.": "\u3053\u306E\u30AB\u30FC\u30C9\u306E{grade}\u306F\u73FE\u5728CardTrader\u3067\u8CA9\u58F2\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002",
+  "Graded cards work too: keep the code on the label in the picture.": "\u9451\u5B9A\u6E08\u307F\u30AB\u30FC\u30C9\u3082\u4F7F\u3048\u307E\u3059\u3002\u30E9\u30D9\u30EB\u306E\u30B3\u30FC\u30C9\u304C\u6620\u308B\u3088\u3046\u306B\u3057\u3066\u304F\u3060\u3055\u3044\u3002"
 };
 
 // robot/names.js
@@ -20155,6 +20280,78 @@ function learnLinks(hist, cards, catalogs, { pics = /* @__PURE__ */ new Map(), u
   return n;
 }
 
+// robot/conditions.js
+import path8 from "node:path";
+var CONDS = [["NM", /^(?:mint|near\s*mint)/i], ["EX", /^slightly/i], ["GD", /^moderately/i], ["PL", /^heavily/i], ["LP", /^played/i], ["PO", /^poor/i]];
+var condOf = (s) => (CONDS.find(([, re]) => re.test(String(s || "").trim())) || [""])[0];
+var WORN = ["EX", "GD", "LP", "PL", "PO"];
+var ENOUGH = 40;
+var MEMORY = 3e3;
+function fair(all, m) {
+  const n = all.length;
+  for (let i = 0, p = m / n, sum = 0; i < n; i++) {
+    sum += p;
+    if (sum >= 0.5 - 1e-9) return all[i];
+    p *= (n - i - m) / (n - 1 - i);
+  }
+  return all[n - 1];
+}
+function compare(offers) {
+  const mint = [...offers.NM || []].sort((a, b) => a - b), out = {};
+  if (!mint.length) return null;
+  for (const c of WORN) if (offers[c] && offers[c].length) {
+    const worn = [...offers[c]].sort((a, b) => a - b), m = Math.min(mint.length, worn.length);
+    out[c] = fair(worn, m) / fair(mint, m);
+  }
+  return Object.keys(out).length ? { NM: mint[0], ...out } : null;
+}
+function shares(lows) {
+  const by = {};
+  for (const x of lows) {
+    if (!(x.NM >= 2)) continue;
+    for (const c of WORN) if (x[c] > 0) ((by[x.game] ||= {})[c] ||= []).push(Math.min(1.5, x[c]));
+  }
+  const out = {};
+  for (const [g, cs] of Object.entries(by)) for (const [c, l] of Object.entries(cs)) {
+    l.sort((a, b) => a - b);
+    (out[g] ||= {})[c] = [l[l.length >> 1], l.length];
+  }
+  return out;
+}
+var learned = (file2) => file2 && file2.how === 2 && file2.games || {};
+function learnShares(before2, tonight) {
+  const games = {};
+  for (const g of /* @__PURE__ */ new Set([...Object.keys(learned(before2)), ...Object.keys(tonight)])) {
+    const was = learned(before2)[g] || {}, now = tonight[g] || {};
+    games[g] = {};
+    for (const c of WORN) {
+      const [a, n] = was[c] || [0, 0], [b, m] = now[c] || [0, 0], old = Math.min(n, MEMORY);
+      if (old + m) games[g][c] = [Math.round((a * old + b * m) / (old + m) * 1e3) / 1e3, old + m];
+    }
+  }
+  return games;
+}
+function usable(games) {
+  const out = {};
+  for (const [g, cs] of Object.entries(games || {})) {
+    let top = 1;
+    for (const c of WORN) if (cs[c] && cs[c][1] >= ENOUGH && cs[c][0] < 1) {
+      top = Math.min(top, Math.max(0.05, cs[c][0]));
+      (out[g] ||= {})[c] = Math.round(top * 100) / 100;
+    }
+  }
+  return out;
+}
+function saveConditions({ res, before: before2, out, today: today2, log: log2 = console.log }) {
+  const games = learnShares(before2("conditions.json"), shares(res.lows || []));
+  if (!Object.keys(games).length) return null;
+  write(path8.join(out, "conditions.json"), JSON.stringify({ updated: today2, how: 2, games }));
+  const use = usable(games);
+  log2(`conditions seen: ${Object.entries(games).map(([g, c]) => `${g} ${Object.entries(c).map(([k, [v, n]]) => `${k} ${Math.round(v * 100)}% (${n})`).join(" ")}`).join(", ")}`);
+  log2(`conditions used: ${Object.entries(use).map(([g, c]) => `${g} ${Object.entries(c).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(" ")}`).join(", ") || "not enough seen yet"}`);
+  return use;
+}
+
 // robot/cardtrader.js
 var CT_LANG = {
   EN: "en",
@@ -20209,24 +20406,16 @@ function extractEurPrice(item) {
   return null;
 }
 var INHERENT_FOIL_RE = /\b(?:alternate|alt\s*art|parallel|special|secret|energy\s+marker|token|sp|scr|manga|super\s+rare|full\s+art)\b/i;
-function computeCtQuote(items, { lang: lang2, kind = "single", foil = false, name = "", today: today2 }) {
-  if (!Array.isArray(items) || !items.length) return null;
+function copiesOf(items, { lang: lang2, kind = "single", foil = false, name = "" }) {
+  if (!Array.isArray(items) || !items.length) return [];
+  const hash = (it) => it && (it.properties_hash || it.properties) || {};
   const runPass = (strictFoil) => {
-    const all = [], preferred = [];
+    const out = [];
     for (const item of items) {
       if (!item || item.graded === true || item.on_vacation === true) continue;
       if (item.bundle_size != null && Number(item.bundle_size) > 1) continue;
-      const props = item.properties_hash || item.properties || {};
-      let langOk = true;
-      for (const [k, v] of Object.entries(props)) {
-        if (k === "language" || k.endsWith("_language")) {
-          if (!langMatches(v, lang2)) {
-            langOk = false;
-            break;
-          }
-        }
-      }
-      if (!langOk) continue;
+      const props = hash(item);
+      if (Object.entries(props).some(([k, v]) => (k === "language" || k.endsWith("_language")) && !langMatches(v, lang2))) continue;
       if (kind === "single" && strictFoil) {
         let foilPropFound = false, isFoil = false;
         for (const [k, v] of Object.entries(props)) {
@@ -20238,29 +20427,31 @@ function computeCtQuote(items, { lang: lang2, kind = "single", foil = false, nam
         if (foilPropFound && isFoil !== !!foil) continue;
       }
       const eur = extractEurPrice(item);
-      if (eur == null) continue;
-      all.push(eur);
-      if (kind === "single") {
-        const cond = String(props.condition || item.condition || "").trim().toLowerCase();
-        if (!cond || /mint|near\s*mint|slightly\s*played|excellent/i.test(cond)) preferred.push(eur);
-      } else {
-        preferred.push(eur);
-      }
+      if (eur != null) out.push({ eur, cond: String(props.condition || item.condition || "").trim() });
     }
-    return preferred.length ? preferred : all;
+    return out;
   };
-  let pool = runPass(true);
-  if (!pool.length && kind === "single") {
-    const rarities = items.map((it) => String((it && (it.properties_hash || it.properties) || {}).dragonball_rarity || (it && (it.properties_hash || it.properties) || {}).onepiece_rarity || "")).join(" ");
-    if (foil || INHERENT_FOIL_RE.test(`${name} ${rarities}`)) {
-      pool = runPass(false);
-    }
-  }
+  const exact = runPass(true);
+  if (exact.length || kind !== "single") return exact;
+  const rarities = items.map((it) => String(hash(it).dragonball_rarity || hash(it).onepiece_rarity || "")).join(" ");
+  return foil || INHERENT_FOIL_RE.test(`${name} ${rarities}`) ? runPass(false) : [];
+}
+function computeCtQuote(items, opts) {
+  const { lang: lang2, kind = "single", today: today2 } = opts, all = copiesOf(items, opts);
+  const good = kind === "single" ? all.filter((x) => !x.cond || /mint|near\s*mint|slightly\s*played|excellent/i.test(x.cond)) : all;
+  const pool = (good.length ? good : all).map((x) => x.eur).sort((a, b) => a - b);
   if (!pool.length) return null;
-  pool.sort((a, b) => a - b);
   const low = round22(pool[0]);
   const trend = pool.length >= 2 ? round22(Math.min((pool[0] + pool[1]) / 2, pool[0] * 1.15)) : low;
   return { trend, low, count: pool.length, source: "cardtrader", lang: lang2, d: today2 };
+}
+function byCondition(items, opts) {
+  const out = {};
+  for (const { eur, cond } of copiesOf(items, { ...opts, kind: "single" })) {
+    const c = condOf(cond);
+    if (c) out[c] = out[c] ? [Math.min(out[c][0], round22(eur)), out[c][1] + 1] : [round22(eur), 1];
+  }
+  return out;
 }
 function isReliableCtQuote(ctQuote, cmQuote, lang2 = "", kind = "") {
   if (!ctQuote || !(ctQuote.trend > 0)) return false;
@@ -20322,7 +20513,7 @@ function ctClient({ token, baseUrl = "https://api.cardtrader.com/api/v2", perSec
 async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.cardtrader.com/api/v2", bpCache = {}, today: today2, log: log2 = console.log, catalogsByGame = null, baseQuotes = null, entries = null, wanted: wanted2 = [], ask: ask2 = null }) {
   if (!token) {
     log2("cardtrader: CARDTRADER_TOKEN not set, skipping per-language quotes");
-    return { quotes: {}, asks: {}, fetched: 0, mapped: 0 };
+    return { quotes: {}, asks: {}, conds: {}, fetched: 0, mapped: 0 };
   }
   const expLangsByGame = /* @__PURE__ */ new Map();
   const rowsByGameId = /* @__PURE__ */ new Map();
@@ -20348,7 +20539,13 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
       cat && cat.exp && catRow && cat.exp[catRow[2]] || p.set || "",
       expLangs && catRow && expLangs[String(catRow[2])] || ""
     );
-    if (rowLang === lang2) {
+    const own = rowLang === lang2;
+    if (own && p.kind === "single") {
+      const key3 = cmLangKey(p, lang2);
+      if (key3 && !targetMap.has(key3)) targetMap.set(key3, { key: key3, product: p, lang: lang2, own });
+      continue;
+    }
+    if (own) {
       log2(`cardtrader skip dedicated ${lang2} CM product: ${p.game}:${p.cm.id} (${p.name})`);
       continue;
     }
@@ -20358,7 +20555,7 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
   }
   const targets = [...targetMap.values()];
   const all = [...targets, ...wanted2.filter((p) => p && p.cm && p.cm.id).map((product) => ({ product }))];
-  if (!all.length) return { quotes: {}, asks: {}, fetched: 0, mapped: 0 };
+  if (!all.length) return { quotes: {}, asks: {}, conds: {}, fetched: 0, mapped: 0 };
   const ctGet = ask2 || ctClient({ token, baseUrl });
   for (const { product: p } of all) {
     const ck = `${p.game}:${p.cm.id}`, e = entries && entries.get(ck);
@@ -20452,9 +20649,9 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
     if (bpId) mapped++;
   }
   const mpMemo = /* @__PURE__ */ new Map();
-  const quotes = {}, asks = {};
+  const quotes = {}, asks = {}, conds = {};
   let fetched = 0;
-  for (const { key: key2, product: p, lang: lang2 } of targets) {
+  for (const { key: key2, product: p, lang: lang2, own } of targets) {
     const c = bpCache[`${p.game}:${p.cm.id}`];
     if (!c || !c.bpId) continue;
     const ctLang = CT_LANG[lang2];
@@ -20494,6 +20691,11 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
         log2(`cardtrader skip ${key2}: its entry covers two versions`);
         continue;
       }
+      if (p.kind === "single") {
+        const by = byCondition(mpMemo.get(`${usedBpId}:${ctLang}`), { lang: lang2, foil: !!p.cm.foil, name: p.name });
+        if (Object.keys(by).length) conds[key2] = by;
+      }
+      if (own) continue;
       asks[key2] = [q.low, q.count];
       const cmQ = baseQuotes ? baseQuotes[cmKey(p)] : null;
       if (!isReliableCtQuote(q, cmQ, lang2, p.cm.foil ? "" : p.kind)) {
@@ -20502,16 +20704,16 @@ async function fetchCardTraderLangQuotes(state, { token, baseUrl = "https://api.
       }
       quotes[key2] = { ...q, bpId: usedBpId };
       fetched++;
-    } else if (mpMemo.has(`${usedBpId}:${ctLang}`)) asks[key2] = [0, 0];
+    } else if (!own && mpMemo.has(`${usedBpId}:${ctLang}`)) asks[key2] = [0, 0];
   }
-  log2(`cardtrader: priced ${fetched}/${targets.length} language-specific products (${mapped} mapped)`);
-  return { quotes, asks, fetched, mapped };
+  log2(`cardtrader: priced ${fetched}/${targets.filter((x) => !x.own).length} language-specific products (${mapped} mapped)`);
+  return { quotes, asks, conds, fetched, mapped };
 }
 
 // robot/meta.js
 import fs6 from "node:fs";
 import os from "node:os";
-import path8 from "node:path";
+import path9 from "node:path";
 import { execFile } from "node:child_process";
 import { gzipSync as gzipSync2 } from "node:zlib";
 
@@ -20564,7 +20766,7 @@ async function readTournaments({ games, before: before2, hist, today: today2, lo
   const out = {}, ask2 = asker({ until: Date.now() + minutes * 6e4, get: get3 });
   try {
     for (const game of games.filter((g) => PLACES[g])) {
-      const place = PLACES[game], since2 = dayBefore(today2, place.days), old = before2(`meta-log-${game}.json.gz`) || packed(path8.join(hist, `meta-seed-${game}.json.gz`)) || { ev: [] };
+      const place = PLACES[game], since2 = dayBefore(today2, place.days), old = before2(`meta-log-${game}.json.gz`) || packed(path9.join(hist, `meta-seed-${game}.json.gz`)) || { ev: [] };
       out[game] = { old: old.ev.filter((e) => e.d >= since2), fresh: [] };
     }
     const todo = [];
@@ -20633,16 +20835,16 @@ async function readMagicOnline({ today: today2, days: days2 = 28, melee = 45, lo
     log2("magic online: nothing new in the archive, the decks stay as they are");
     return { same: true };
   }
-  const dir = fs6.mkdtempSync(path8.join(os.tmpdir(), "sleeved-mtgo-")), out = [];
+  const dir = fs6.mkdtempSync(path9.join(os.tmpdir(), "sleeved-mtgo-")), out = [];
   try {
     await run("git", ["clone", "-q", "--depth", "1", "--filter=blob:none", "--no-checkout", ARCHIVE, "r"], dir);
-    const at2 = path8.join(dir, "r"), folders = (n) => Array.from({ length: n }, (_, i) => dayBefore(today2, i).replace(/-/g, "/")), sets = [[ONLINE, folders(days2)], [MELEE, folders(melee)]];
+    const at2 = path9.join(dir, "r"), folders = (n) => Array.from({ length: n }, (_, i) => dayBefore(today2, i).replace(/-/g, "/")), sets = [[ONLINE, folders(days2)], [MELEE, folders(melee)]];
     await run("git", ["sparse-checkout", "set", "--no-cone", ...sets[0][1].flatMap((d) => ["challenge", "qualifier"].map((k) => `/${ONLINE}/${d}/*${k}*`)), ...sets[1][1].map((d) => `/${MELEE}/${d}/*`)], at2);
     await run("git", ["checkout", "-q"], at2);
     for (const [folder, dates] of sets) for (const d of dates) {
-      const f = path8.join(at2, folder, d);
+      const f = path9.join(at2, folder, d);
       if (fs6.existsSync(f)) for (const n of fs6.readdirSync(f)) try {
-        out.push(JSON.parse(fs6.readFileSync(path8.join(f, n), "utf8")));
+        out.push(JSON.parse(fs6.readFileSync(path9.join(f, n), "utf8")));
       } catch {
       }
     }
@@ -20985,13 +21187,13 @@ function wholeCups(formats, { cat, facts, latest = 24 }) {
   }));
   return { decks, ev };
 }
-var ENOUGH = { events: 3, players: 90 };
+var ENOUGH2 = { events: 3, players: 90 };
 var LIVE = "live";
 var LIVE_DAYS = { pokemon: 90, onepiece: 60, riftbound: 130, lorcana: 130 };
 async function saveMeta({ read, magic, majors, games, out, before: before2, today: today2, log: log2 = console.log }) {
   const load4 = (f) => {
     try {
-      return JSON.parse(fs6.readFileSync(path8.join(out, f), "utf8"));
+      return JSON.parse(fs6.readFileSync(path9.join(out, f), "utf8"));
     } catch {
       return null;
     }
@@ -21000,7 +21202,7 @@ async function saveMeta({ read, magic, majors, games, out, before: before2, toda
     let all = true;
     for (const f of [`meta-${game}.json`, `cups-${game}.json`]) {
       const was = before2(f);
-      if (was) write(path8.join(out, f), was);
+      if (was) write(path9.join(out, f), was);
       else all = false;
     }
     return all;
@@ -21022,18 +21224,18 @@ async function saveMeta({ read, magic, majors, games, out, before: before2, toda
         formats = MAGIC2.map((f) => {
           const ev = magicEvents(raw2, find, f);
           groupLists(ev, cat, facts);
-          if (ev.length < ENOUGH.events) return null;
+          if (ev.length < ENOUGH2.events) return null;
           whole2.push({ k: f, ev });
           return analyse(ev, { cat, facts, today: today2, k: f });
         }).filter(Boolean);
       } else {
         const byDay2 = (l) => l.sort((a, b) => b.d.localeCompare(a.d) || b.p - a.p), ev = raw2 ? byDay2([...raw2.old, ...raw2.fresh.map((x) => digest(x, find))]) : [];
-        if (ev.length) write(path8.join(out, `meta-log-${game}.json.gz`), gzipSync2(JSON.stringify({ how: 1, ev })));
-        formats = ev.length >= ENOUGH.events && ev.reduce((n, e) => n + e.p, 0) >= ENOUGH.players ? [analyse(ev, { cat, facts, today: today2 })] : [];
+        if (ev.length) write(path9.join(out, `meta-log-${game}.json.gz`), gzipSync2(JSON.stringify({ how: 1, ev })));
+        formats = ev.length >= ENOUGH2.events && ev.reduce((n, e) => n + e.p, 0) >= ENOUGH2.players ? [analyse(ev, { cat, facts, today: today2 })] : [];
         if (formats.length) whole2.push({ k: "", ev });
         if (big) {
           const all = byDay2([...big.old, ...big.fresh.map((x) => digestMajor(x, find, cat, facts))]), live = all.filter((e) => e.d >= dayBefore(all[0].d, LIVE_DAYS[game]));
-          if (all.length || big.seen.length) write(path8.join(out, `majors-log-${game}.json.gz`), gzipSync2(JSON.stringify({ how: 1, seen: big.seen, ev: live })));
+          if (all.length || big.seen.length) write(path9.join(out, `majors-log-${game}.json.gz`), gzipSync2(JSON.stringify({ how: 1, seen: big.seen, ev: live })));
           if (live.length >= 2) {
             formats.push(analyse(live, { cat, facts, today: today2, k: LIVE }));
             whole2.push({ k: LIVE, ev: live });
@@ -21045,15 +21247,15 @@ async function saveMeta({ read, magic, majors, games, out, before: before2, toda
         if (game === "magic") throw new Error("nothing read");
         continue;
       }
-      write(path8.join(out, `meta-${game}.json`), JSON.stringify({ game, updated: today2, src: game === "magic" ? "mtgo" : "limitless", ...game === "magic" && raw2.rev ? { rev: raw2.rev } : {}, formats }));
+      write(path9.join(out, `meta-${game}.json`), JSON.stringify({ game, updated: today2, src: game === "magic" ? "mtgo" : "limitless", ...game === "magic" && raw2.rev ? { rev: raw2.rev } : {}, formats }));
       const cups = wholeCups(whole2, { cat, facts, latest: game === "magic" ? 12 : 24 });
-      write(path8.join(out, `cups-${game}.json`), JSON.stringify({ game, updated: today2, ...cups }));
+      write(path9.join(out, `cups-${game}.json`), JSON.stringify({ game, updated: today2, ...cups }));
       log2(`${game}: ${formats.map((f) => `${f.k ? `${f.k} ` : ""}${f.count} tournaments, ${f.players} players, ${f.lists} lists, ${f.matches} matches, ${f.decks.length} decks`).join("; ")}${raw2 && raw2.fresh ? `, ${raw2.fresh.length} new tonight` : ""}${big ? `, ${big.fresh.length} big ones` : ""}; ${cups.ev.length} whole tournaments`);
     } catch (e) {
       log2(`${game}: tournament decks skipped: ${e.message}`);
       for (const file2 of [`meta-${game}.json`, `cups-${game}.json`]) {
         const was = before2(file2);
-        if (was && was.updated >= dayBefore(today2, 14)) write(path8.join(out, file2), JSON.stringify(was));
+        if (was && was.updated >= dayBefore(today2, 14)) write(path9.join(out, file2), JSON.stringify(was));
       }
     }
   }
@@ -21062,86 +21264,12 @@ async function saveMeta({ read, magic, majors, games, out, before: before2, toda
     const m = load4(`meta-${game}.json`), f = m && m.formats[0];
     if (f) lead[game] = { k: f.k, to: f.to, n: f.count, players: f.players, top: sortDecks(f).slice(0, 8).map(({ d, name, share }) => ({ id: d.id, name, face: d.face, ...d.img ? { img: d.img } : {}, share: Math.round(share * 1e3) / 1e3, r: d.r, top: d.top, ...d.best ? { best: d.best } : {} })) };
   }
-  if (Object.keys(lead).length) write(path8.join(out, "meta.json"), JSON.stringify({ updated: today2, games: lead }));
+  if (Object.keys(lead).length) write(path9.join(out, "meta.json"), JSON.stringify({ updated: today2, games: lead }));
 }
 
 // robot/offers.js
 import path10 from "node:path";
 import { gzipSync as gzipSync3 } from "node:zlib";
-
-// robot/conditions.js
-import path9 from "node:path";
-var CONDS = [["NM", /^(?:mint|near\s*mint)/i], ["EX", /^slightly/i], ["GD", /^moderately/i], ["PL", /^heavily/i], ["LP", /^played/i], ["PO", /^poor/i]];
-var condOf = (s) => (CONDS.find(([, re]) => re.test(String(s || "").trim())) || [""])[0];
-var WORN = ["EX", "GD", "LP", "PL", "PO"];
-var ENOUGH2 = 40;
-var MEMORY = 3e3;
-function fair(all, m) {
-  const n = all.length;
-  for (let i = 0, p = m / n, sum = 0; i < n; i++) {
-    sum += p;
-    if (sum >= 0.5 - 1e-9) return all[i];
-    p *= (n - i - m) / (n - 1 - i);
-  }
-  return all[n - 1];
-}
-function compare(offers) {
-  const mint = [...offers.NM || []].sort((a, b) => a - b), out = {};
-  if (!mint.length) return null;
-  for (const c of WORN) if (offers[c] && offers[c].length) {
-    const worn = [...offers[c]].sort((a, b) => a - b), m = Math.min(mint.length, worn.length);
-    out[c] = fair(worn, m) / fair(mint, m);
-  }
-  return Object.keys(out).length ? { NM: mint[0], ...out } : null;
-}
-function shares(lows) {
-  const by = {};
-  for (const x of lows) {
-    if (!(x.NM >= 2)) continue;
-    for (const c of WORN) if (x[c] > 0) ((by[x.game] ||= {})[c] ||= []).push(Math.min(1.5, x[c]));
-  }
-  const out = {};
-  for (const [g, cs] of Object.entries(by)) for (const [c, l] of Object.entries(cs)) {
-    l.sort((a, b) => a - b);
-    (out[g] ||= {})[c] = [l[l.length >> 1], l.length];
-  }
-  return out;
-}
-var learned = (file2) => file2 && file2.how === 2 && file2.games || {};
-function learnShares(before2, tonight) {
-  const games = {};
-  for (const g of /* @__PURE__ */ new Set([...Object.keys(learned(before2)), ...Object.keys(tonight)])) {
-    const was = learned(before2)[g] || {}, now = tonight[g] || {};
-    games[g] = {};
-    for (const c of WORN) {
-      const [a, n] = was[c] || [0, 0], [b, m] = now[c] || [0, 0], old = Math.min(n, MEMORY);
-      if (old + m) games[g][c] = [Math.round((a * old + b * m) / (old + m) * 1e3) / 1e3, old + m];
-    }
-  }
-  return games;
-}
-function usable(games) {
-  const out = {};
-  for (const [g, cs] of Object.entries(games || {})) {
-    let top = 1;
-    for (const c of WORN) if (cs[c] && cs[c][1] >= ENOUGH2 && cs[c][0] < 1) {
-      top = Math.min(top, Math.max(0.05, cs[c][0]));
-      (out[g] ||= {})[c] = Math.round(top * 100) / 100;
-    }
-  }
-  return out;
-}
-function saveConditions({ res, before: before2, out, today: today2, log: log2 = console.log }) {
-  const games = learnShares(before2("conditions.json"), shares(res.lows || []));
-  if (!Object.keys(games).length) return null;
-  write(path9.join(out, "conditions.json"), JSON.stringify({ updated: today2, how: 2, games }));
-  const use = usable(games);
-  log2(`conditions seen: ${Object.entries(games).map(([g, c]) => `${g} ${Object.entries(c).map(([k, [v, n]]) => `${k} ${Math.round(v * 100)}% (${n})`).join(" ")}`).join(", ")}`);
-  log2(`conditions used: ${Object.entries(use).map(([g, c]) => `${g} ${Object.entries(c).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(" ")}`).join(", ") || "not enough seen yet"}`);
-  return use;
-}
-
-// robot/offers.js
 var GOOD = /^(mint|near\s*mint)/i;
 function pictureOf(b) {
   const im = b && b.image || {}, all = [b && b.image_url, im.show && im.show.url, im.url, im.preview && im.preview.url];
@@ -21545,6 +21673,7 @@ var MOVES = [[1, 0, 0, 0, 0], [0, 1, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 1, 0],
 var PITCH_X = 68 / 63;
 var PITCH_Y = 94 / 88;
 var PLACES2 = [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]].flatMap(([x, y], i) => (i ? [0.45, 0.31, 0.23] : [0.9, 0.68, 0.5, 0.38, 0.29, 0.22]).map((fill) => [fill, x, y]));
+PLACES2.splice(1, 0, [0.57, 0, 0.16, 1]);
 
 // robot/pictures.js
 import zlib2 from "node:zlib";
@@ -25992,7 +26121,7 @@ async function main() {
       }
     }
   }
-  let asks = null, finds = {};
+  let asks = null, byCond = null, finds = {};
   if (ctToken && late()) h.skip("CardTrader prices");
   else if (ctToken) await h.step("CardTrader prices", async () => {
     const bpPath = path19.join(HIST, "ct-blueprints.json");
@@ -26001,6 +26130,7 @@ async function main() {
       const entries = entriesByNumber(before("offers.json.gz"), catalogsByGame);
       const ct = await fetchCardTraderLangQuotes(state, { token: ctToken, baseUrl: ctBase, ask: ctAsk, bpCache, today, log, catalogsByGame, baseQuotes: quotes, entries, wanted: list(state, "watch").map((w) => [w, get(state, "products", w.pid)]).filter(([w, p]) => p && wishOf(w, p)).map((x) => x[1]) });
       asks = ct.asks;
+      byCond = ct.conds;
       for (const [k, q] of Object.entries(ct.quotes)) {
         quotes[k] = q;
         (shard[k] ||= {})[today] = [q.trend, q.low, null, null, null];
@@ -26019,6 +26149,7 @@ async function main() {
   tracked = buildTracked(history, quotes, updated);
   tracked.page = pagesOf(allProducts, catalogsByGame);
   if (asks) tracked.ask = asks;
+  if (byCond) tracked.byCond = byCond;
   tracked.finds = finds;
   tracked.cond = usable(learned(before("conditions.json")));
   const pushKeys2 = pushKeys(process.env, { log });
